@@ -10,6 +10,7 @@ Sources, in the order they are tried per provider:
   OpenCode Go       pi's auth.json (opencode-go)
   OpenRouter        pi's auth.json (openrouter), then $OPENROUTER_API_KEY
   DeepSeek          pi's auth.json (deepseek), then $DEEPSEEK_API_KEY
+  Command Code      pi's auth.json (command-code), then $CMD_API_KEY / $COMMAND_CODE_API_KEY
   Claude Code       $CLAUDE_CONFIG_DIR/.credentials.json (or ~/.claude/…), then the
                     macOS Keychain item Claude Code writes on login
   Antigravity       ~/.gemini/antigravity-cli/antigravity-oauth-token (written by agy)
@@ -129,6 +130,12 @@ def openrouter_cred():
 
 def deepseek_cred():
     return from_pi("deepseek") or from_env("DEEPSEEK_API_KEY")
+
+
+def commandcode_cred():
+    """pi's `command-code` provider is the usual login; the CLI itself keeps no
+    readable store, it takes the same key from the environment."""
+    return from_pi("command-code") or from_env("CMD_API_KEY", "COMMAND_CODE_API_KEY")
 
 
 # ── Claude Code ──────────────────────────────────────────────────────

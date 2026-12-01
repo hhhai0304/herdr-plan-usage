@@ -23,6 +23,7 @@ from planusage import cache, config, credentials, render, ui  # noqa: E402
 from planusage.model import FetchError, headline, money, select, to_epoch, window, windows_now  # noqa: E402
 from planusage.providers import (Provider, fetch_custom, opencode_forbidden,  # noqa: E402
                                  parse_antigravity_quota, parse_claude, parse_codex,
+                                 commandcode_plan, parse_commandcode_credits,
                                  parse_deepseek, parse_opencode, parse_openrouter,
                                  registry, visible)
 
@@ -184,6 +185,33 @@ class ParserTest(unittest.TestCase):
         wins = parse_deepseek({"balance_infos": [{"currency": "USD", "total_balance": "6.43"}]})
         self.assertEqual(wins[0]["amount"], "$6.43")
         self.assertEqual(parse_deepseek({"balance_infos": []}), [])
+
+    def test_commandcode_windows_are_a_share_of_the_cap(self):
+        wins = parse_commandcode_credits({"windowLimits": {
+            "fiveHour": {"used": 1.4, "cap": 14, "resetAt": 1796117711489},
+            "weekly": {"used": 7, "cap": 35, "resetAt": 1796704511489}},
+            "credits": {"monthlyCredits": 69.5, "purchasedCredits": 0, "freeCredits": 0.5}})
+        self.assertEqual([w["kind"] for w in wins], ["session", "weekly", "credits"])
+        self.assertEqual([w["used"] for w in wins[:2]], [10.0, 20.0])
+        self.assertEqual(wins[0]["amount"], "$1.40 / $14.00")
+        self.assertEqual(wins[0]["resets_at"], 1796117711.489)
+        self.assertEqual(wins[2]["amount"], "$70.00")
+        self.assertIsNone(wins[2]["used"])
+
+    def test_commandcode_without_a_cap_or_credits_keeps_what_it_has(self):
+        self.assertEqual(parse_commandcode_credits({"windowLimits": {
+            "fiveHour": {"used": 3, "cap": 0}, "weekly": {"cap": 35}}}), [])
+        wins = parse_commandcode_credits({"windowLimits": {}, "credits": {"monthlyCredits": 0}})
+        self.assertEqual(wins[0]["kind"], "credits")  # exhausted still shows, as $0.00
+        self.assertEqual(wins[0]["amount"], "$0.00")
+
+    def test_commandcode_plan_names(self):
+        self.assertEqual(commandcode_plan({"data": {"planId": "individual-goat"}}), "GOAT")
+        self.assertEqual(commandcode_plan({"data": {"planId": "individual-go"}}), "Go")
+        self.assertEqual(commandcode_plan({"data": {"planId": "team-max"}}), "Max")
+        self.assertEqual(commandcode_plan({"data": {"planId": "individual-go-annual"}}), "Go Annual")
+        self.assertEqual(commandcode_plan({}), "")
+        self.assertEqual(commandcode_plan({"data": None}), "")
 
     def test_antigravity_groups_become_weekly_windows(self):
         doc = {"groups": [{"displayName": "Claude and GPT models", "buckets": [
@@ -501,7 +529,8 @@ class RenderTest(TempEnv):
 class RegistryTest(TempEnv):
     def test_all_agents_are_registered(self):
         ids = [p.id for p in registry(config.load())]
-        for pid in ("claude", "codex", "opencode", "openrouter", "deepseek", "antigravity"):
+        for pid in ("claude", "codex", "opencode", "openrouter", "deepseek", "antigravity",
+                    "commandcode"):
             self.assertIn(pid, ids)
 
     def test_order_override(self):
@@ -534,6 +563,14 @@ class RegistryTest(TempEnv):
     def test_pi_gateway_key_is_used_for_opencode(self):
         self.write_pi_auth({"opencode-go": {"type": "api_key", "key": "oc_sk_x"}})
         self.assertEqual(credentials.opencode_cred()["token"], "oc_sk_x")
+
+    def test_commandcode_reads_the_pi_login(self):
+        self.write_pi_auth({"command-code": {"type": "api_key", "key": "cmd_sk_x"}})
+        cred = credentials.commandcode_cred()
+        self.assertEqual(cred["token"], "cmd_sk_x")
+        self.assertEqual(cred["source"], "pi:command-code")
+        provider = next(p for p in registry(config.load()) if p.id == "commandcode")
+        self.assertEqual(provider.detect()["state"], "ready")
 
     def test_expired_oauth_is_reported_not_refreshed(self):
         self.write_pi_auth({"openai-codex": {"type": "oauth", "access": "tok", "expires": 1_000}})
@@ -580,7 +617,7 @@ class CliTest(TempEnv):
         result = self.run_cli("bar", "--demo")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(result.stdout.strip().splitlines()), 1)
-        for label in ("GPT", "DS", "AGY"):
+        for label in ("GPT", "DS", "AGY", "CC"):
             self.assertIn(label, result.stdout)
 
     def test_detect_json_lists_every_provider(self):

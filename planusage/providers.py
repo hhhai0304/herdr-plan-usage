@@ -20,7 +20,7 @@ import urllib.request
 from . import credentials as creds
 from .model import FetchError, money, to_epoch, window
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 UA = f"herdr-plan-usage/{VERSION}"
 _AGY_UA = None
 
@@ -169,6 +169,45 @@ def parse_deepseek(doc):
         if amount:
             return [window("balance", amount=amount)]
     return []
+
+
+def parse_commandcode_credits(doc):
+    """Command Code meters each window in money: credits spent against a cap.
+
+    The API keeps no percentage, so the share of the cap is computed here; the
+    dollar pair travels along as the amount. The monthly credit pool is a balance,
+    not a quota — it reports what is left without the allowance it started from."""
+    limits = doc.get("windowLimits") if isinstance(doc.get("windowLimits"), dict) else {}
+    wins = []
+    for key, kind in (("fiveHour", "session"), ("weekly", "weekly")):
+        w = limits.get(key)
+        if not isinstance(w, dict):
+            continue
+        spent, cap = _num(w.get("used")), _num(w.get("cap"))
+        if spent is None or not cap:
+            continue
+        wins.append(window(kind, used=round(min(100.0, spent / cap * 100), 1),
+                           resets_at=to_epoch(w.get("resetAt")),
+                           amount=f"{money(spent, 'USD')} / {money(cap, 'USD')}"))
+    credits = doc.get("credits") if isinstance(doc.get("credits"), dict) else {}
+    balances = [_num(credits.get(key)) for key in ("monthlyCredits", "purchasedCredits", "freeCredits")]
+    if any(value is not None for value in balances):
+        wins.append(window("credits", amount=money(sum(value or 0 for value in balances), "USD")))
+    return wins
+
+
+def commandcode_plan(doc):
+    """`individual-goat` reads as GOAT; an unknown tier keeps its own words.
+
+    Known tiers are upper-case brand names (`GOAT`), so a plain title-case of the
+    slug would print `Goat`."""
+    data = doc.get("data") if isinstance(doc.get("data"), dict) else {}
+    slug = str(data.get("planId") or "").strip().lower()
+    names = {"go": "Go", "goat": "GOAT", "pro": "Pro", "max": "Max",
+             "ultra": "Ultra", "free": "Free", "trial": "Trial"}
+    tiers = [part for part in slug.split("-")
+             if part and part not in ("individual", "org", "team", "teams")]
+    return " ".join(names.get(part, part.title()) for part in tiers)
 
 
 def family_of(group, bucket):
@@ -337,6 +376,32 @@ def fetch_deepseek():
     if not wins:
         raise FetchError("format")
     return {"plan": "", "windows": wins, "source": cred["source"]}
+
+
+COMMANDCODE_API = "https://api.commandcode.ai/alpha"
+
+
+def fetch_commandcode():
+    """The meters are on /billing/credits; the plan name lives on a second endpoint.
+
+    The plan is decoration, so a failure there keeps the meters instead of blanking
+    the row. Both routes are the ones the Command Code CLI itself calls."""
+    cred = creds.commandcode_cred()
+    if not cred:
+        raise FetchError("nologin")
+    headers = {"Authorization": f"Bearer {cred['token']}"}
+    try:
+        doc = http_json(COMMANDCODE_API + "/billing/credits", headers)
+    except HttpError as e:
+        raise as_fetch_error(e, "pi")
+    wins = parse_commandcode_credits(doc)
+    if not wins:
+        raise FetchError("format")
+    try:
+        plan = commandcode_plan(http_json(COMMANDCODE_API + "/billing/subscriptions", headers))
+    except (HttpError, FetchError):
+        plan = ""
+    return {"plan": plan, "windows": wins, "source": cred["source"]}
 
 
 def antigravity_ua():
@@ -534,6 +599,15 @@ def registry(settings):
         else ("agent", agy_binary) if agy_binary
         else ("absent", "no login on this machine"),
         "agy login"))
+
+    commandcode_binary = creds.which("command-code")
+    out.append(Provider(
+        "commandcode", "Command Code", settings.label("commandcode", "CC"), "commandcode", "\uf121",
+        fetch_commandcode,
+        lambda: ("login", "pi:command-code") if creds.commandcode_cred()
+        else ("agent", commandcode_binary) if commandcode_binary
+        else ("absent", "no login on this machine"),
+        "pi auth.json or CMD_API_KEY"))
 
     for custom in settings.custom_providers():
         pid = f"custom.{custom['id']}"

@@ -155,6 +155,10 @@ def demo(providers, now=None):
         "antigravity": {"plan": "Free", "windows": [
             window("weekly", used=38, model="Claude and GPT models",
                    resets_at=now + 6 * day + 20 * hour)]},
+        "commandcode": {"plan": "GOAT", "windows": [
+            window("session", used=12, resets_at=now + 3 * hour + 12 * 60),
+            window("weekly", used=9, resets_at=now + 4 * day + 6 * hour),
+            window("credits", amount="$69.91")]},
     }
     out = {}
     for p in providers:

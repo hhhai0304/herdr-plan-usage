@@ -40,6 +40,10 @@ label = "DS"
 [antigravity]
 label = "AGY"
 
+[commandcode]
+label = "CC"
+# windows = ["session", "weekly"]   # drop the monthly credit balance from the line
+
 # A second Claude Code login: point at another CLAUDE_CONFIG_DIR.
 # [claude]
 # label = "I"

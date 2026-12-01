@@ -7,7 +7,7 @@ timed quotas as percentages (`GPT 12/02` = 12% of the 5-hour window, 2% of the
 weekly), money meters as amounts (`DS $6.43`), and the countdown to the next reset.
 
 ```
-GPT 12/02 4h21m · OR $0.00/$1.00 6d15h · DS $6.43 · AGY 00% 6d23h
+GPT 12/02 4h21m · OR $0.00/$1.00 6d15h · DS $6.43 · AGY 00% 6d23h · CC 01/00 $69.86 3h11m
 ```
 
 `prefix+u` opens the popup: every window of every agent, a bar per window, the
@@ -32,6 +32,11 @@ reset on your own clock, and a plain-language reason when something cannot be re
 
   Antigravity  Free                                            6d23h    0%
     Weekly · Claude and GPT ━━━━━━━━━━━━━━━━━━━   0%  6d23h · Tue 15:20
+
+  Command Code  GOAT                                           3h11m    1%
+    5h                      ━━━━━━━━━━━━━━━━━━━   1%  3h11m · Today 20:35
+    Weekly                  ━━━━━━━━━━━━━━━━━━━   0%  6d18h · Thu 05:15
+    Credits                 $69.86
 
   updated 20s ago · s setup · r refresh · q close
 ```
@@ -85,11 +90,12 @@ until you enable it in setup.
 | **OpenRouter** | pi's `openrouter` login, `$OPENROUTER_API_KEY` | `openrouter.ai/api/v1/key` |
 | **DeepSeek** | pi's `deepseek` key, `$DEEPSEEK_API_KEY` | `api.deepseek.com/user/balance` |
 | **Antigravity** | `agy`'s own token (`~/.gemini/antigravity-cli/`) | Cloud Code `retrieveUserQuotaSummary` — one row per quota group, named the way Google names it (`Gemini`, `Claude`, or the free tier's combined `Claude and GPT`) |
+| **Command Code** | pi's `command-code` key, `$CMD_API_KEY` / `$COMMAND_CODE_API_KEY` | `api.commandcode.ai/alpha/billing/credits` — the 5-hour and weekly windows are money spent against a dollar cap, so the percentage is computed here and the dollar pair rides along; the monthly credit pool is a balance |
 | **anything else** | a `[custom.<name>]` command you write | that command's JSON output |
 
 pi is the important one here: it holds OAuth logins for Codex and OpenRouter and
-API keys for OpenCode Go and DeepSeek, so a machine that only uses `pi` still gets
-all four meters without installing a separate CLI for each vendor.
+API keys for OpenCode Go, DeepSeek and Command Code, so a machine that only uses
+`pi` still gets all five meters without installing a separate CLI for each vendor.
 
 ## Setup pane
 
@@ -181,7 +187,7 @@ Read-only, by design:
 ## Development
 
 ```bash
-python -m unittest discover -s tests -t . -v      # 59 tests, no network, no credentials
+python -m unittest discover -s tests -t . -v      # 63 tests, no network, no credentials
 python plan_usage.py bar --demo                    # sample line
 python plan_usage.py panel --demo                   # sample popup (q closes)
 python plan_usage.py probe antigravity             # one provider's normalized answer, no cache write
