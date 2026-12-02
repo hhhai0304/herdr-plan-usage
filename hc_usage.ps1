@@ -18,6 +18,12 @@ param([ValidateSet('start', 'watch', 'once')][string]$Command = 'watch')
 
 $ErrorActionPreference = 'Stop'
 
+# The tool pins its own output to UTF-8; PowerShell decodes a child's stdout with
+# the console code page unless told otherwise, which turns the separator `·` into
+# `┬╖` in the title a client shows.
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+$OutputEncoding = [Text.Encoding]::UTF8
+
 $Name = 'usage'
 $PlanUsage = if ($env:PLAN_USAGE) { $env:PLAN_USAGE } else { Join-Path $PSScriptRoot 'plan_usage.py' }
 $RefreshSeconds = if ($env:REFRESH_SECONDS) { [int]$env:REFRESH_SECONDS } else { 120 }
