@@ -172,6 +172,29 @@ the reason shows in the popup and `~` in the tab bar means the number is older
 than `stale_after` (15 minutes by default). An agent whose subscription lapsed
 keeps its explanation but leaves the tab bar alone.
 
+## herdr-core (`hc`)
+
+herdr-core has no tab bar and no plugin surface, but it does report a terminal's
+own title to every client (the Herdr app, Ovis, `hc ls`). `hc_usage.sh` puts the
+same line there:
+
+```bash
+hc_usage.sh start    # start the "usage" terminal if it is not up yet
+hc_usage.sh once     # refresh now and print the line (cron, an agent, a script)
+```
+
+`hc-usage.service` (a systemd **user** unit) runs `start` at login:
+
+```bash
+systemctl --user link ~/dev/herdr-plan-usage/hc-usage.service
+systemctl --user enable --now hc-usage.service
+```
+
+`start` is idempotent, so restarting the unit never stacks a second terminal.
+The terminal runs `hc_usage.sh watch`, which repaints the title and the body
+every `REFRESH_SECONDS` (120 s); the fetches themselves still obey the same
+5-minute floor, so running both surfaces costs one cache, not two.
+
 ## Security
 
 Read-only, by design:

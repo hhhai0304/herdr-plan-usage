@@ -1,0 +1,22 @@
+# The plan-usage line in a herdr-core terminal, kept up after every login.
+#
+# herdr-core has no tab bar, so hc_usage.sh publishes the meter in a terminal's
+# own title; this unit makes sure that terminal exists. `start` is idempotent, so
+# restarting the unit never stacks a second one.
+#
+# Install:
+#   systemctl --user link ~/dev/herdr-plan-usage/hc-usage.service
+#   systemctl --user enable --now hc-usage.service
+[Unit]
+Description=Plan usage line in a herdr-core terminal (hc-usage)
+After=hc-core.service
+Wants=hc-core.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=%h/dev/herdr-plan-usage/hc_usage.sh start
+ExecStop=%h/.local/bin/hc kill usage
+
+[Install]
+WantedBy=default.target
