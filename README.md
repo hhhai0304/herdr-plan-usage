@@ -190,6 +190,10 @@ systemctl --user link ~/dev/herdr-plan-usage/hc-usage.service
 systemctl --user enable --now hc-usage.service
 ```
 
+Windows has the same script as `hc_usage.ps1` (`pwsh -File hc_usage.ps1 start`), run
+at logon by a task; it finds `herdr-core.exe` under `%LOCALAPPDATA%\Programs\herdr-core`
+and falls back to `hc`/`herdr-core` on PATH.
+
 `start` is idempotent, so restarting the unit never stacks a second terminal.
 The terminal runs `hc_usage.sh watch`, which repaints the title and the body
 every `REFRESH_SECONDS` (120 s); the fetches themselves still obey the same
