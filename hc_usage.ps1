@@ -51,9 +51,12 @@ function Get-Line {
 }
 
 function Start-Watch {
-	# Idempotent: the name is unique among live terminals, so a second start is a no-op.
-	& $Hc get $Name *> $null
-	if ($LASTEXITCODE -eq 0) { return }
+	# Idempotent: one live terminal per core. The address is checked, not just the
+	# name — `hc get usage` also resolves a terminal of the same name on another
+	# machine (`pi/t9`), and treating that as "already up" leaves this machine with none.
+	$addr = $null
+	try { $addr = (& $Hc get $Name --json 2>$null | ConvertFrom-Json).address } catch { }
+	if ($addr -and $addr -notmatch '/') { return }
 	& $Hc run --bg --name $Name --no-parent --no-notify -- pwsh -NoProfile -File $PSCommandPath watch | Out-Null
 }
 

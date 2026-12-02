@@ -20,9 +20,16 @@ plan_usage() { python3 "$PLAN_USAGE" "$@"; }
 
 once() { plan_usage refresh 2>/dev/null | tail -1; }
 
-# Idempotent: the name is unique among live terminals, so a second start is a no-op.
+# Idempotent: one live terminal per core. The address is checked, not just the
+# name — `hc get usage` also resolves a terminal of the same name on another
+# machine (`pi/t9`), and treating that as "already up" leaves this machine with
+# none.
 start() {
-	hc get usage >/dev/null 2>&1 && return 0
+	addr=$(hc get usage 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("address",""))' 2>/dev/null)
+	case "$addr" in
+	'' | */*) ;;
+	*) return 0 ;;
+	esac
 	hc run --bg --name usage --no-parent --no-notify --keep -- "$0" watch >/dev/null
 }
 
