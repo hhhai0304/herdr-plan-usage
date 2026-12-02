@@ -20,17 +20,21 @@ plan_usage() { python3 "$PLAN_USAGE" "$@"; }
 
 once() { plan_usage refresh 2>/dev/null | tail -1; }
 
-# Idempotent: one live terminal per core. The address is checked, not just the
-# name — `hc get usage` also resolves a terminal of the same name on another
-# machine (`pi/t9`), and treating that as "already up" leaves this machine with
-# none.
+# Idempotent: one *live* terminal per core. A finished one still answers to the
+# name, and `hc get` also resolves a terminal of the same name on another machine
+# (`pi/t9`), so the state is checked as well as the address.
 start() {
-	addr=$(hc get usage 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("address",""))' 2>/dev/null)
-	case "$addr" in
-	'' | */*) ;;
-	*) return 0 ;;
-	esac
-	hc run --bg --name usage --no-parent --no-notify --keep -- "$0" watch >/dev/null
+	# One *live* terminal per core. A finished one still answers to the name, and
+	# `hc get` also resolves a terminal of the same name on another machine
+	# (`pi/t9`), so the address and the state are both checked.
+	if hc get usage 2>/dev/null | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+addr, state = d.get("address", ""), d.get("state", "")
+sys.exit(0 if addr and "/" not in addr and state == "live" else 1)' 2>/dev/null; then
+		return 0
+	fi
+	hc run --bg --name usage --cwd "$HOME" --no-parent --no-notify --keep -- "$0" watch >/dev/null
 }
 
 watch() {

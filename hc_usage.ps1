@@ -51,13 +51,18 @@ function Get-Line {
 }
 
 function Start-Watch {
-	# Idempotent: one live terminal per core. The address is checked, not just the
-	# name — `hc get usage` also resolves a terminal of the same name on another
-	# machine (`pi/t9`), and treating that as "already up" leaves this machine with none.
+	# One *live* terminal per core. A finished one still answers to the name, and
+	# `hc get` also resolves a terminal of the same name on another machine
+	# (`pi/t9`), so the address and the state are both checked.
 	$addr = $null
-	try { $addr = (& $Hc get $Name --json 2>$null | ConvertFrom-Json).address } catch { }
-	if ($addr -and $addr -notmatch '/') { return }
-	& $Hc run --bg --name $Name --no-parent --no-notify -- pwsh -NoProfile -File $PSCommandPath watch | Out-Null
+	$state = $null
+	try {
+		$t = & $Hc get $Name --json 2>$null | ConvertFrom-Json
+		$addr = $t.address
+		$state = $t.state
+	} catch { }
+	if ($addr -and $addr -notmatch '/' -and $state -eq 'live') { return }
+	& $Hc run --bg --name $Name --cwd $HOME --no-parent --no-notify -- pwsh -NoProfile -File $PSCommandPath watch | Out-Null
 }
 
 function Watch {
