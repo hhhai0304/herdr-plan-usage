@@ -38,15 +38,17 @@ sys.exit(0 if addr and "/" not in addr and state == "live" else 1)' 2>/dev/null;
 }
 
 watch() {
-	local line
+	local line row
 	while :; do
 		line=$(plan_usage bar 2>/dev/null | tail -1)
 		[ -n "$line" ] || line="plan usage: no reading"
 		printf '\033]0;%s\007' "$line" # OSC 0: the title a client renders as the tab
 		clear 2>/dev/null || true
 		printf '%s\n\n' "$line"
-		printf '  detail : plan_usage.py panel\n'
-		printf '  refresh: hc-usage once\n'
+		# `detect` reads the cache `bar` just refreshed: one row pair per provider,
+		# which is what a peek at this terminal shows a person.
+		while IFS= read -r row; do printf '  %s\n' "$row"; done < <(plan_usage detect 2>/dev/null)
+		printf '\n  refresh: hc-usage once\n'
 		sleep "$REFRESH_SECONDS"
 	done
 }

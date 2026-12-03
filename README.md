@@ -10,6 +10,11 @@ weekly), money meters as amounts (`DS $6.43`), and the countdown to the next res
 GPT 12/02 4h21m · OR $0.00/$1.00 6d15h · DS $6.43 · AGY 00% 6d23h · CC 01/00 $69.86 3h11m
 ```
 
+Where that line shows depends on the client: herdr's tab bar (`ui.tab_bar_right`),
+the title of an `hc` terminal named `usage` (herdr-core, Ovis, `hc ls`), and the
+status bar of the Herdr app through the `usage-status` mod — see
+[The Herdr app](#the-herdr-app-windows-desktop).
+
 `prefix+u` opens the popup: every window of every agent, a bar per window, the
 reset on your own clock, and a plain-language reason when something cannot be read.
 `s` in the popup opens the settings screen; `s` again goes back.
@@ -196,8 +201,45 @@ and falls back to `hc`/`herdr-core` on PATH.
 
 `start` is idempotent, so restarting the unit never stacks a second terminal.
 The terminal runs `hc_usage.sh watch`, which repaints the title and the body
-every `REFRESH_SECONDS` (120 s); the fetches themselves still obey the same
-5-minute floor, so running both surfaces costs one cache, not two.
+(the meter plus one `detect` row pair per provider) every `REFRESH_SECONDS`
+(120 s); the fetches themselves still obey the same 5-minute floor, so running
+both surfaces costs one cache, not two.
+
+## The Herdr app (Windows desktop)
+
+The app has no tab-bar plugin surface, and its `tabs` mod only follows the live
+title of a terminal whose program is a known *agent* (`if (!lead?.program?.agent)
+return base;`) — a `pwsh` meter terminal therefore shows up as "pwsh", never as
+the line. So the app gets the meter from a **personal mod** instead: it renders
+the line into the shipped status bar and opens the terminal's panel on click or
+from the command palette.
+
+| Piece | Where |
+|---|---|
+| `usage-status` mod (the meter, the palette entry) | `herdr-app/mods/usage-status/` → `~/.config/herdr-app/mods/usage-status/` |
+| `main-usage` layout (the clone whose status block uses that mod) | `~/.config/herdr-app/layouts/main-usage.json` |
+
+Install on a machine that has the app (once; both files are personal, so the app
+never overwrites them):
+
+```sh
+herdr-app do mod.clone '{"name":"workspace-status","as":"usage-status"}'
+#   then replace mods/usage-status/main.js + mod.json with this repo's copies
+herdr-app do layout.clone '{"name":"main","as":"main-usage"}'
+#   then in layouts/main-usage.json: the "status" block's "mod" is "usage-status"
+herdr-app check ~/.config/herdr-app/mods/usage-status
+```
+
+- The mod runs `plan_usage.py bar` (same 5-minute floor) every 60 s and paints
+  the last line it read; a machine without the script simply shows no meter.
+- Clicking the meter, or `Ctrl+Shift+P` → **Usage panel**, peeks the live
+  `usage` terminal — the meter plus `detect`'s per-provider rows. The address is
+  resolved from `terminals()` each time, because it changes on restart.
+- A clone is yours forever: app updates to the shipped `main` layout and
+  `workspace-status` mod do **not** reach `main-usage` / `usage-status`. After a
+  notable app update, re-clone both and re-apply the two edits.
+- The `usage` terminal itself is unchanged (no `herdr.space` label): it stays out
+  of the app's tabs, where a `pwsh` tab would only add noise.
 
 ## Security
 

@@ -68,7 +68,7 @@ function Start-Watch {
 		$state = $t.state
 	} catch { }
 	if ($addr -and $addr -notmatch '/' -and $state -eq 'live') { return }
-	& $Hc run --bg --name $Name --cwd $HOME --no-parent --no-notify -- pwsh -NoProfile -File $PSCommandPath watch | Out-Null
+	& $Hc run --bg --name $Name --cwd $HOME --no-parent --no-notify --keep -- pwsh -NoProfile -File $PSCommandPath watch | Out-Null
 }
 
 function Watch {
@@ -79,7 +79,10 @@ function Watch {
 		Clear-Host
 		Write-Host $line
 		Write-Host ''
-		Write-Host '  detail : plan_usage.py panel'
+		# `detect` reads the cache `bar` just refreshed: one row pair per provider,
+		# which is what a peek at this terminal shows a person.
+		foreach ($row in (& $Python $PlanUsage detect 2>$null)) { Write-Host "  $row" }
+		Write-Host ''
 		Write-Host '  refresh: hc_usage.ps1 once'
 		Start-Sleep -Seconds $RefreshSeconds
 	}

@@ -1,0 +1,14 @@
+{
+  "place": "none",
+  "cloned_from": {
+    "name": "workspace-status",
+    "version": "0.1.18"
+  },
+  "palette": [
+    {
+      "title": "Usage panel",
+      "command": "usage-status.panel",
+      "words": "plan usage quota bar cc ds gpt opencode"
+    }
+  ]
+}
