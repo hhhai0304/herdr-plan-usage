@@ -33,6 +33,10 @@ export default class UsageStatus extends View {
     });
   }
 
+  // The live `usage` terminal, whose body is the panel's detail: what the old
+  // `prefix+u` popup showed, including the per-window bars. The interactive
+  // panel itself (s setup, r refresh) stays `plan_usage.py panel` in any shell —
+  // a tab started from here would outlive the program and leave a shell behind.
   panel() {
     const address = usageAddress();
     if (address) run("terminal.peek", { terminal: address });
@@ -56,7 +60,10 @@ export default class UsageStatus extends View {
       } catch {
         continue; // not on PATH under that name
       }
-      if (r.code === 0) return lastLine(r.stdout) || null;
+      if (r.code === 0) {
+        this.python = python;
+        return lastLine(r.stdout) || null;
+      }
     }
     return null;
   }

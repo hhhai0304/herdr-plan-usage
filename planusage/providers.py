@@ -163,12 +163,26 @@ def parse_openrouter(doc):
 
 
 def parse_deepseek(doc):
+    """One balance row per currency the account holds.
+
+    DeepSeek lists every currency separately (a USD top-up and a CNY one are two
+    balances, not one conversion), and taking the first entry made the meter flip
+    between `$` and `\u00a5` whenever that list reordered. Rows are ordered USD
+    first, so the tab bar leads with the currency the account bills in.
+    """
     infos = doc.get("balance_infos") if isinstance(doc.get("balance_infos"), list) else []
+    rows = []
     for info in infos:
-        amount = money(info.get("total_balance"), info.get("currency"))
+        if not isinstance(info, dict):
+            continue
+        currency = str(info.get("currency") or "").upper()
+        amount = money(info.get("total_balance"), currency)
         if amount:
-            return [window("balance", amount=amount)]
-    return []
+            rows.append((currency, amount))
+    rows.sort(key=lambda row: (row[0] != "USD", row[0]))
+    # One balance needs no label; several do, or the detail shows "Balance" twice.
+    return [window("balance", amount=amount, label=f"Balance {currency}" if len(rows) > 1 else None)
+            for currency, amount in rows]
 
 
 def parse_commandcode_credits(doc):

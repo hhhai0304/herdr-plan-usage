@@ -8,7 +8,7 @@
     {
       "title": "Usage panel",
       "command": "usage-status.panel",
-      "words": "plan usage quota bar cc ds gpt opencode"
+      "words": "plan usage quota bar cc ds gpt opencode windows detail"
     }
   ]
 }

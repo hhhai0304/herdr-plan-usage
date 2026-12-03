@@ -79,9 +79,9 @@ function Watch {
 		Clear-Host
 		Write-Host $line
 		Write-Host ''
-		# `detect` reads the cache `bar` just refreshed: one row pair per provider,
-		# which is what a peek at this terminal shows a person.
-		foreach ($row in (& $Python $PlanUsage detect 2>$null)) { Write-Host "  $row" }
+		# `detail` is the panel's own body with its live footer dropped: this body only
+		# repaints, so a peek at it shows the detail instead of keys it cannot take.
+		foreach ($row in (& $Python $PlanUsage detail 2>$null)) { Write-Host $row }
 		Write-Host ''
 		Write-Host '  refresh: hc_usage.ps1 once'
 		Start-Sleep -Seconds $RefreshSeconds

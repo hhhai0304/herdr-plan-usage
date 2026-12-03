@@ -157,6 +157,16 @@ def provider_part(provider, state, now, settings):
     wins = select(windows_now(state, now), settings.windows(provider.id))
     timed = [w for w in wins if w["kind"] in TIMED and isinstance(w.get("used"), (int, float))]
     paid = [w for w in wins if w["kind"] not in TIMED and w.get("amount")]
+    # One amount per meter kind: DeepSeek reports the same balance in USD and CNY,
+    # and chaining them (`$2.76 ¥7.59`) reads as a single odd number. The detail
+    # shows every currency; the bar shows the one the account leads with.
+    if len({w["kind"] for w in paid}) < len(paid):
+        kinds, unique = set(), []
+        for w in paid:
+            if w["kind"] not in kinds:
+                kinds.add(w["kind"])
+                unique.append(w)
+        paid = unique
     if not timed and not paid:
         return None
     stale = "~" if state.get("fetched_at") and now - state["fetched_at"] > settings.stale_after else ""

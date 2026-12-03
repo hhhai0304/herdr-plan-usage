@@ -5,6 +5,7 @@
   plan_usage.py panel      the popup: s settings · r refresh · q close
   plan_usage.py setup      toggle agents, edit labels, check what was detected
   plan_usage.py detect     what is on this machine right now (text or --json)
+  plan_usage.py detail     the panel's body as plain text (a terminal body, --width N)
   plan_usage.py probe ID   one provider's normalized answer, without touching the cache
   plan_usage.py refresh    refresh now and print the bar line
   plan_usage.py snippet    the config.toml snippet for a fresh install
@@ -39,7 +40,7 @@ for _stream in (sys.stdout, sys.stderr):
 from planusage import cache, config, render, ui          # noqa: E402
 from planusage.providers import registry                 # noqa: E402
 
-COMMANDS = ("bar", "panel", "setup", "detect", "probe", "refresh", "snippet", "shim", "event", "open")
+COMMANDS = ("bar", "panel", "setup", "detect", "detail", "probe", "refresh", "snippet", "shim", "event", "open")
 
 
 def detected(settings, providers, data, as_json):
@@ -82,6 +83,19 @@ def main():
         ui.setup(settings, providers, demo)
     elif command == "detect":
         detected(settings, providers, cache.demo(providers) if demo else cache.load(), "--json" in argv)
+    elif command == "detail":
+        # The panel's own body, without its live footer: a terminal that only
+        # repaints (hc's `usage`, a peek at it) shows the detail, not a menu of
+        # keys it cannot take. `--width N` widens it past the 88 it was designed in.
+        width = 88
+        if "--width" in argv:
+            try:
+                width = max(40, int(argv[argv.index("--width") + 1]))
+            except (IndexError, ValueError):
+                pass
+        data = cache.demo(providers) if demo else cache.load()
+        lines = render.panel_lines(providers, data, time.time(), False, width, settings, demo)
+        print("\n".join(lines[:-1]).rstrip())
     elif command == "probe":
         target = argv[1] if len(argv) > 1 else ""
         provider = next((p for p in providers if p.id == target), None)

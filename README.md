@@ -201,9 +201,14 @@ and falls back to `hc`/`herdr-core` on PATH.
 
 `start` is idempotent, so restarting the unit never stacks a second terminal.
 The terminal runs `hc_usage.sh watch`, which repaints the title and the body
-(the meter plus one `detect` row pair per provider) every `REFRESH_SECONDS`
-(120 s); the fetches themselves still obey the same 5-minute floor, so running
-both surfaces costs one cache, not two.
+every `REFRESH_SECONDS` (120 s); the fetches themselves still obey the same
+5-minute floor, so running both surfaces costs one cache, not two.
+
+The body is the popup's own detail, not a summary — `plan_usage.py detail`
+prints `panel_lines` with its live footer dropped, so a terminal that only
+repaints shows the per-window bars, percentages and reset times instead of a
+menu of keys it cannot take. `--width N` widens it past the 88 columns it was
+drawn for.
 
 ## The Herdr app (Windows desktop)
 
@@ -233,8 +238,11 @@ herdr-app check ~/.config/herdr-app/mods/usage-status
 - The mod runs `plan_usage.py bar` (same 5-minute floor) every 60 s and paints
   the last line it read; a machine without the script simply shows no meter.
 - Clicking the meter, or `Ctrl+Shift+P` → **Usage panel**, peeks the live
-  `usage` terminal — the meter plus `detect`'s per-provider rows. The address is
-  resolved from `terminals()` each time, because it changes on restart.
+  `usage` terminal: the same detail the herdr popup showed (every window with
+  its bar, percentage and reset, and every balance row). The address is resolved
+  from `terminals()` each time, because it changes on restart. The interactive
+  panel (`s` setup, `r` refresh) stays a shell command, `plan_usage.py panel` —
+  a tab started from the mod outlives the program and leaves a shell behind.
 - A clone is yours forever: app updates to the shipped `main` layout and
   `workspace-status` mod do **not** reach `main-usage` / `usage-status`. After a
   notable app update, re-clone both and re-apply the two edits.

@@ -45,9 +45,9 @@ watch() {
 		printf '\033]0;%s\007' "$line" # OSC 0: the title a client renders as the tab
 		clear 2>/dev/null || true
 		printf '%s\n\n' "$line"
-		# `detect` reads the cache `bar` just refreshed: one row pair per provider,
-		# which is what a peek at this terminal shows a person.
-		while IFS= read -r row; do printf '  %s\n' "$row"; done < <(plan_usage detect 2>/dev/null)
+		# `detail` is the panel's own body with its live footer dropped: this body only
+		# repaints, so a peek at it shows the detail instead of keys it cannot take.
+		plan_usage detail 2>/dev/null
 		printf '\n  refresh: hc-usage once\n'
 		sleep "$REFRESH_SECONDS"
 	done

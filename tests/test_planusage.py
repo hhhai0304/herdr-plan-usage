@@ -184,7 +184,17 @@ class ParserTest(unittest.TestCase):
     def test_deepseek_balance(self):
         wins = parse_deepseek({"balance_infos": [{"currency": "USD", "total_balance": "6.43"}]})
         self.assertEqual(wins[0]["amount"], "$6.43")
+        self.assertIsNone(wins[0]["label"])
         self.assertEqual(parse_deepseek({"balance_infos": []}), [])
+
+    def test_deepseek_keeps_every_currency_usd_first(self):
+        # The API may list CNY first; the meter must not flip `$` and `\u00a5` on a reorder.
+        wins = parse_deepseek({"balance_infos": [
+            {"currency": "CNY", "total_balance": "7.59"},
+            {"currency": "USD", "total_balance": "2.76"}]})
+        self.assertEqual([w["amount"] for w in wins], ["$2.76", "\u00a57.59"])
+        self.assertEqual([w["label"] for w in wins], ["Balance USD", "Balance CNY"])
+        self.assertEqual(wins[0]["kind"], "balance")
 
     def test_commandcode_windows_are_a_share_of_the_cap(self):
         wins = parse_commandcode_credits({"windowLimits": {
@@ -435,6 +445,17 @@ class RenderTest(TempEnv):
         self.assertIn("GPT 12/02", text)
         self.assertIn("DS $6.43", text)
         self.assertNotIn("OC", text)  # no reading, and bar_errors is off
+
+    def test_bar_shows_one_balance_per_currency_pair(self):
+        # DeepSeek keeps a USD and a CNY balance; the bar leads with one, not both.
+        now = 1_000_000
+        states = self.states(now)
+        states["deepseek"]["windows"] = [
+            window("balance", amount="$2.76", label="Balance USD"),
+            window("balance", amount="\u00a57.59", label="Balance CNY")]
+        text = render.bar_text(self.providers(), states, now, config.load())
+        self.assertIn("DS $2.76", text)
+        self.assertNotIn("\u00a5", text)
 
     def test_bar_marks_a_stale_reading(self):
         now = 1_000_000
