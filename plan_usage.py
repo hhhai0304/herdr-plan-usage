@@ -6,6 +6,7 @@
   plan_usage.py setup      toggle agents, edit labels, check what was detected
   plan_usage.py detect     what is on this machine right now (text or --json)
   plan_usage.py detail     the panel's body as plain text (a terminal body, --width N)
+  plan_usage.py web        JSON for the browser page (`web/index.html`)
   plan_usage.py probe ID   one provider's normalized answer, without touching the cache
   plan_usage.py refresh    refresh now and print the bar line
   plan_usage.py snippet    the config.toml snippet for a fresh install
@@ -40,7 +41,8 @@ for _stream in (sys.stdout, sys.stderr):
 from planusage import cache, config, render, ui          # noqa: E402
 from planusage.providers import registry                 # noqa: E402
 
-COMMANDS = ("bar", "panel", "setup", "detect", "detail", "probe", "refresh", "snippet", "shim", "event", "open")
+COMMANDS = ("bar", "panel", "setup", "detect", "detail", "web", "probe", "refresh", "snippet",
+            "shim", "event", "open")
 
 
 def detected(settings, providers, data, as_json):
@@ -81,6 +83,10 @@ def main():
         ui.panel(settings, providers, demo)
     elif command == "setup":
         ui.setup(settings, providers, demo)
+    elif command == "web":
+        data = cache.demo(providers) if demo else cache.refresh(providers, cache.MANUAL_MIN_AGE, settings)
+        print(json.dumps(render.web_payload(providers, data, time.time(), settings, demo),
+                         indent=1, ensure_ascii=False))
     elif command == "detect":
         detected(settings, providers, cache.demo(providers) if demo else cache.load(), "--json" in argv)
     elif command == "detail":

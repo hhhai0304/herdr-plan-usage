@@ -48,7 +48,8 @@ watch() {
 		# `detail` is the panel's own body with its live footer dropped: this body only
 		# repaints, so a peek at it shows the detail instead of keys it cannot take.
 		plan_usage detail 2>/dev/null
-		printf '\n  refresh: hc-usage once\n'
+		printf '\n  page   : https://ssh-pi.haiho.net/usage/  (same data, laid out for a browser)\n'
+		printf '  refresh: hc-usage once\n'
 		sleep "$REFRESH_SECONDS"
 	done
 }

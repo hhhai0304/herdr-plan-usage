@@ -210,6 +210,31 @@ repaints shows the per-window bars, percentages and reset times instead of a
 menu of keys it cannot take. `--width N` widens it past the 88 columns it was
 drawn for.
 
+### The browser page (`web/`)
+
+The `usage` terminal already repaints the detail, but a terminal is the wrong shape
+on a phone: the same data is also a page at
+
+```
+https://ssh-pi.haiho.net/usage/
+```
+
+It sits behind the Access gate that already protects Ovis, so it needs no new
+hostname, tunnel route or policy. The page is static — one file, no server of its
+own — and `plan_usage.py web` writes its data:
+
+```bash
+web_export.sh                    # plan_usage.py web > ~/.local/share/plan-usage-web/usage.json
+plan-usage-web.timer             # systemd user timer, every 2 minutes
+systemctl --user link ~/dev/herdr-plan-usage/plan-usage-web.{service,timer}
+systemctl --user enable --now plan-usage-web.timer
+```
+
+nginx serves both halves from the Ovis vhost (`/usage/` → `web/`,
+`/usage/usage.json` → the data file); the page reloads the file every 60 s and
+labels each reading with how old it is. Nothing is fetched from a vendor by the
+browser — the logins stay on the machine.
+
 ## The Herdr app (Windows desktop)
 
 The app has no tab-bar plugin surface, and its `tabs` mod only follows the live

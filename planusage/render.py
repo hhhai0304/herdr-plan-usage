@@ -307,3 +307,53 @@ def setup_lines(rows, cursor, note, screen_width):
                                   "\u00b7 c snippet \u00b7 s back \u00b7 q close",
                                   screen_width - 2))]
     return lines
+
+
+# ── web page ─────────────────────────────────────────────────────────
+
+def css_colour(name):
+    """The palette above as a CSS value, so the page and the popup agree on colour."""
+    r, g, b = RGB.get(name) or RGB["fg"]
+    return f"rgb({r},{g},{b})"
+
+
+def web_payload(providers, data, now, settings, demo=False):
+    """The browser page's data: every shown agent, its meters and how old they are.
+
+    The page only lays this out. Labels, severity and countdowns are decided here,
+    where the tab bar and the popup already decide them, so all three surfaces
+    cannot drift apart.
+    """
+    rows = []
+    for provider in ordered(providers, settings, demo):
+        if not (demo or visible(provider, settings)):
+            continue
+        state = data.get(provider.id) or {}
+        fetched = state.get("fetched_at")
+        err = error_of(state)
+        meters = []
+        for w in windows_now(state, now):
+            used = w.get("used") if isinstance(w.get("used"), (int, float)) else None
+            reset = w.get("resets_at")
+            meters.append({
+                "label": label_of(w),
+                "used": None if used is None else round(used),
+                "amount": w.get("amount") or "",
+                "severity": sev(used) if used is not None else None,
+                "reset_left": fmt_left(reset, now) if reset else "",
+                "reset_clock": fmt_clock(reset, now) if reset else "",
+            })
+        rows.append({
+            "id": provider.id,
+            "name": provider.name,
+            "colour": css_colour(provider.color),
+            "plan": state.get("plan") or "",
+            "account": state.get("account") or "",
+            "age": fmt_ago(fetched, now) if fetched else "",
+            "stale": bool(fetched) and now - fetched > settings.stale_after,
+            "error": error_text(err) if err else "",
+            "meters": meters,
+        })
+    return {"generated_at": int(now),
+            "bar": bar_text(providers, data, now, settings, demo),
+            "providers": rows}

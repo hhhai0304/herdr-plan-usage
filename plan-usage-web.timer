@@ -1,0 +1,14 @@
+# Refresh the usage page data every two minutes.
+#
+# Two minutes is deliberate: `plan_usage.py web` refreshes at most once per 30 s
+# per provider anyway, and the vendors' own numbers move on a minutes scale.
+[Unit]
+Description=Refresh the plan-usage page data every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

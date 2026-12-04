@@ -1,0 +1,16 @@
+# Publish the browser usage page's data (web/index.html reads this file).
+#
+# A timer runs it every two minutes; nginx serves the result beside the page.
+# One-shot on purpose: the fetch happens, the file is replaced atomically, and
+# nothing stays resident — the same cache the tab bar and the popup read.
+#
+# Install:
+#   systemctl --user link ~/dev/herdr-plan-usage/plan-usage-web.service
+#   systemctl --user link ~/dev/herdr-plan-usage/plan-usage-web.timer
+#   systemctl --user enable --now plan-usage-web.timer
+[Unit]
+Description=Plan usage: publish the browser page data
+
+[Service]
+Type=oneshot
+ExecStart=%h/dev/herdr-plan-usage/web_export.sh

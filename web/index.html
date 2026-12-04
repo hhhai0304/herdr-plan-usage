@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e1e2e">
+<title>Plan usage</title>
+<!--
+  The plan-usage meter as a page instead of a tab bar.
+
+  herdr-core has no plugin surface, and a terminal's detail view is a TUI that is
+  awkward on a phone. This page is the same data, laid out for a browser: it
+  reads `usage.json` next to it, which `plan_usage.py web` writes every two
+  minutes (plan-usage-web.timer). Nothing is fetched from a vendor here — the
+  providers are read on the Pi, where their logins live.
+-->
+<style>
+  :root {
+    --bg: #1e1e2e; --card: #252537; --line: #313147;
+    --fg: #cdd6f4; --dim: #9399b2; --track: #3b4261;
+    --green: #a6e3a1; --yellow: #f9e2af; --red: #f38ba8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 14px 40px;
+    background: var(--bg); color: var(--fg);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 17px; font-weight: 650; margin: 0 0 2px; letter-spacing: .2px; }
+  .stamp { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bar {
+    margin: 10px 0 18px; padding: 8px 10px; border-radius: 8px;
+    background: var(--card); color: var(--dim);
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow-x: auto; white-space: nowrap;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 14px 6px; margin-bottom: 12px;
+  }
+  .head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  .name { font-weight: 620; font-size: 15px; }
+  .chip {
+    font-size: 11px; letter-spacing: .3px; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--dim);
+  }
+  .who { margin-left: auto; font-size: 11.5px; color: var(--dim); text-align: right;
+         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
+  .meter { margin-bottom: 13px; }
+  .mtop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .label { font-size: 13px; color: var(--dim); }
+  .num { font-size: 14px; font-weight: 640; font-variant-numeric: tabular-nums; }
+  .num.amount { font-size: 15px; }
+  .track { height: 6px; border-radius: 3px; background: var(--track); margin: 6px 0 5px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 3px; }
+  .msub { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--dim);
+          font-variant-numeric: tabular-nums; }
+  .err { font-size: 12.5px; color: var(--red); margin: 0 0 10px; }
+  .stale { color: var(--yellow); }
+  .empty { color: var(--dim); font-size: 13.5px; text-align: center; padding: 26px 0; }
+  footer { color: var(--dim); font-size: 11.5px; text-align: center; margin-top: 18px; line-height: 1.6; }
+  a { color: #89b4fa; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Plan usage</h1>
+    <div class="stamp" id="stamp">loading…</div>
+  </header>
+  <div class="bar" id="bar" hidden></div>
+  <main id="cards"><div class="empty">loading…</div></main>
+  <footer>
+    read on <strong>hai-pi</strong> from each agent's own login ·
+    data at most 2 minutes old, reloaded every 60 s<br>
+    terminal equivalent: <code>plan_usage.py panel</code>
+  </footer>
+</div>
+<script>
+const SEV = { green: "var(--green)", yellow: "var(--yellow)", red: "var(--red)" };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function meter(m) {
+  const sev = SEV[m.severity] || "var(--dim)";
+  const head = `<div class="mtop"><span class="label">${esc(m.label)}</span>` +
+    (m.used === null
+      ? `<span class="num amount">${esc(m.amount || "–")}</span>`
+      : `<span class="num">${m.used}%</span>`) + "</div>";
+  const track = m.used === null ? ""
+    : `<div class="track"><div class="fill" style="width:${Math.min(100, m.used)}%;background:${sev}"></div></div>`;
+  const reset = m.reset_left ? `${esc(m.reset_left)} · ${esc(m.reset_clock)}` : "";
+  const amount = m.used !== null && m.amount ? `<span>${esc(m.amount)}</span>` : "<span></span>";
+  return `<div class="meter">${head}${track}<div class="msub"><span>${reset}</span>${amount}</div></div>`;
+}
+
+function card(p) {
+  const chip = p.plan ? `<span class="chip">${esc(p.plan)}</span>` : "";
+  const age = p.age ? `<div class="who${p.stale ? " stale" : ""}">${p.stale ? "stale · " : ""}${esc(p.age)}` +
+    (p.account ? `<br>${esc(p.account)}` : "") + "</div>" : "";
+  const err = p.error ? `<p class="err">⚠ ${esc(p.error)}</p>` : "";
+  const body = p.meters.length ? p.meters.map(meter).join("")
+    : (p.error ? "" : `<p class="err" style="color:var(--dim)">no reading yet</p>`);
+  return `<section class="card"><div class="head"><span class="dot" style="background:${p.colour}"></span>` +
+    `<span class="name">${esc(p.name)}</span>${chip}${age}</div>${err}${body}</section>`;
+}
+
+function render(data) {
+  document.getElementById("stamp").textContent = "updated " + when(data.generated_at);
+  const bar = document.getElementById("bar");
+  bar.hidden = !data.bar;
+  bar.textContent = data.bar || "";
+  const cards = data.providers || [];
+  document.getElementById("cards").innerHTML = cards.length
+    ? cards.map(card).join("")
+    : `<div class="empty">no agent signed in on this machine</div>`;
+}
+
+function when(ts) {
+  const s = Math.max(0, Math.round(Date.now() / 1000 - ts));
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  return Math.floor(s / 3600) + "h ago";
+}
+
+function fail(err) {
+  document.getElementById("stamp").textContent = "no data";
+  document.getElementById("cards").innerHTML =
+    `<div class="empty">usage.json is not readable — ${esc(err.message || err)}` +
+    `<br><br>on hai-pi: <code>systemctl --user list-timers plan-usage-web</code></div>`;
+}
+
+function tick() {
+  fetch("usage.json?t=" + Date.now(), { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(render).catch(fail);
+}
+tick();
+setInterval(tick, 60000);
+</script>
+</body>
+</html>

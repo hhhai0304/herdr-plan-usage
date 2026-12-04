@@ -196,6 +196,19 @@ class ParserTest(unittest.TestCase):
         self.assertEqual([w["label"] for w in wins], ["Balance USD", "Balance CNY"])
         self.assertEqual(wins[0]["kind"], "balance")
 
+    def test_deepseek_drops_a_currency_that_only_rounds_to_zero(self):
+        # A real answer from the Pi's account: the drained CNY row came first and
+        # won the old "take the first amount" rule while $2.40 sat in the next row.
+        wins = parse_deepseek({"balance_infos": [
+            {"currency": "CNY", "total_balance": "-0.00"},
+            {"currency": "USD", "total_balance": "2.40"}]})
+        self.assertEqual([w["amount"] for w in wins], ["$2.40"])
+        self.assertIsNone(wins[0]["label"])
+
+    def test_deepseek_zero_balances_still_read_zero(self):
+        wins = parse_deepseek({"balance_infos": [{"currency": "USD", "total_balance": "0.00"}]})
+        self.assertEqual(wins[0]["amount"], "$0.00")
+
     def test_commandcode_windows_are_a_share_of_the_cap(self):
         wins = parse_commandcode_credits({"windowLimits": {
             "fiveHour": {"used": 1.4, "cap": 14, "resetAt": 1796117711489},
@@ -507,6 +520,33 @@ class RenderTest(TempEnv):
         self.assertTrue(any("5h" in line for line in plain))
         self.assertTrue(any("Weekly" in line for line in plain))
         self.assertFalse(any("Compact" in line for line in plain))
+
+    def test_web_payload_carries_every_meter_the_panel_shows(self):
+        now = 1_000_000
+        payload = render.web_payload(self.providers(), self.states(now), now, config.load())
+        by_id = {p["id"]: p for p in payload["providers"]}
+        self.assertEqual(sorted(by_id), ["codex", "deepseek", "opencode"])
+        codex = by_id["codex"]
+        self.assertEqual(codex["plan"], "Plus")
+        self.assertEqual([m["used"] for m in codex["meters"]], [12, 2])
+        self.assertEqual([m["label"] for m in codex["meters"]], ["5h", "Weekly"])
+        self.assertEqual(codex["meters"][0]["severity"], "green")
+        self.assertEqual(codex["meters"][0]["reset_left"], "4h0m")
+        self.assertTrue(codex["colour"].startswith("rgb("))
+        self.assertEqual(by_id["deepseek"]["meters"][0]["amount"], "$6.43")
+        self.assertIsNone(by_id["deepseek"]["meters"][0]["used"])
+        self.assertIn("No active subscription", by_id["opencode"]["error"])
+        self.assertIn("GPT 12/02", payload["bar"])
+
+    def test_web_payload_flags_a_stale_reading(self):
+        now = 1_000_000
+        states = self.states(now)
+        states["codex"]["fetched_at"] = now - 1000
+        settings = config.Settings({"values": {"stale_after": "900"}})
+        payload = render.web_payload(self.providers(), states, now, settings)
+        codex = next(p for p in payload["providers"] if p["id"] == "codex")
+        self.assertTrue(codex["stale"])
+        self.assertEqual(codex["age"], "16m ago")
 
     def test_hidden_absent_provider_is_not_rendered(self):
         provider = Provider("claude", "Claude Code", "Claude", "claude", "?",
