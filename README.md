@@ -275,6 +275,10 @@ herdr-app check ~/.config/herdr-app/mods/usage-status
   from `terminals()` each time, because it changes on restart. The interactive
   panel (`s` setup, `r` refresh) stays a shell command, `plan_usage.py panel` —
   a tab started from the mod outlives the program and leaves a shell behind.
+- The **↻** beside the meter (or `Ctrl+Shift+P` → **Usage refresh**) re-asks
+  every provider now: `plan_usage.py refresh` under its own 30 s floor, and the
+  line it prints is painted immediately. Re-reading the plain cache would show
+  nothing for up to a five-minute floor and read as a button that does not work.
 - A clone is yours forever: app updates to the shipped `main` layout and
   `workspace-status` mod do **not** reach `main-usage` / `usage-status`. After a
   notable app update, re-clone both and re-apply the two edits.

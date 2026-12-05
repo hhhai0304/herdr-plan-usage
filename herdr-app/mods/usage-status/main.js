@@ -26,9 +26,11 @@ export default class UsageStatus extends View {
     this.busy = false;
     this.refresh(cx);
     cx.timer.every(60000, (cx) => this.refresh(cx));
-    cx.spawn(async () => {
+    cx.spawn(async (cx) => {
       for (;;) {
-        if ((await nextCommand()) === "panel") this.panel();
+        const command = await nextCommand();
+        if (command === "panel") this.panel();
+        else if (command === "refresh") this.force(cx);
       }
     });
   }
@@ -84,6 +86,44 @@ export default class UsageStatus extends View {
     });
   }
 
+  // `bar` only reads the cache (`BAR_MAX_AGE`), so a click would look dead until
+  // the next provider window. `refresh` re-asks every provider now under its own
+  // 30 s floor and prints the fresh line, which is what the arrow repaints.
+  async refreshNow() {
+    const dir = await this.script();
+    if (!dir) return null;
+    for (const python of this.python ? [this.python] : PYTHONS) {
+      let r;
+      try {
+        r = await exec(python, [`${dir}\\plan_usage.py`, "refresh"], { cwd: dir, timeout: 120000 });
+      } catch {
+        continue;
+      }
+      if (r.code === 0) {
+        this.python = python;
+        return lastLine(r.stdout) || null;
+      }
+    }
+    return null;
+  }
+
+  // Repaint even when the text did not change: a click that shows nothing reads
+  // as a button that does not work.
+  force(cx) {
+    if (this.busy) return;
+    this.busy = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const line = await this.refreshNow();
+        if (line) this.line = line;
+      } finally {
+        this.busy = false;
+        cx.notify();
+      }
+    });
+  }
+
   // The palette key as actually bound, not a hardcoded one; without a
   // binding the hint stays useful ("commands") instead of lying.
   hint(t) {
@@ -95,7 +135,7 @@ export default class UsageStatus extends View {
     return key ? `${key}  commands` : "commands";
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     const space = spaces().find(s => s.active);
     const list = agents();
@@ -107,9 +147,13 @@ export default class UsageStatus extends View {
       .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
         .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
       .child(div().flex_1())
-      .when(Boolean(this.line), el => el.child(div().id("usage").whitespace_nowrap().text_color(t.foreground).cursor_pointer()
-        .on_click(() => this.panel())
-        .child(this.line)))
+      .when(Boolean(this.line), el => el.child(h_flex().gap(6).items_center()
+        .child(div().id("usage").whitespace_nowrap().text_color(t.foreground).cursor_pointer()
+          .on_click(() => this.panel())
+          .child(this.line))
+        .child(div().id("refresh").cursor_pointer().text_color(this.busy ? t.dim : t.muted)
+          .on_click((_event, cx) => this.force(cx))
+          .child(svg(this.busy ? "mods/workspace-chrome/spinner.svg" : "mods/usage-status/refresh.svg").size(12)))))
       .child(div().id("palette").text_color(t.dim).on_click(() => run("app.palette")).child(this.hint(t)));
   }
 }

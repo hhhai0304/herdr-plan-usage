@@ -9,6 +9,11 @@
       "title": "Usage panel",
       "command": "usage-status.panel",
       "words": "plan usage quota bar cc ds gpt opencode windows detail"
+    },
+    {
+      "title": "Usage refresh",
+      "command": "usage-status.refresh",
+      "words": "plan usage refresh now re-read fetch quota bar"
     }
   ]
 }
