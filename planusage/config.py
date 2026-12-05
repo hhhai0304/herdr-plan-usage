@@ -68,6 +68,11 @@ def cache_dir():
 
 
 def config_path():
+    if not os.environ.get("HERDR_PLUGIN_CONFIG_DIR"):
+        base = os.environ.get("APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME")
+        standalone = Path(base or Path.home() / ".config") / "plan-usage" / "config.toml"
+        if standalone.is_file():
+            return standalone
     return plugin_config_dir() / "config.toml"
 
 

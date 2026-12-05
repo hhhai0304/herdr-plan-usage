@@ -63,6 +63,24 @@ class TempEnv(unittest.TestCase):
         (path / "auth.json").write_text(json.dumps(entries), encoding="utf-8")
 
 
+class StandaloneConfigTest(TempEnv):
+    def test_standalone_config_without_changing_plugin_paths(self):
+        from unittest.mock import patch
+
+        root = Path(self.tmp.name)
+        standalone = root / 'plan-usage' / 'config.toml'
+        with patch.dict(os.environ, {'APPDATA' if sys.platform == 'win32' else 'XDG_CONFIG_HOME': str(root)}):
+            explicit = config.config_path()
+            del os.environ['HERDR_PLUGIN_CONFIG_DIR']
+            legacy = config.plugin_config_dir() / 'config.toml'
+            self.assertEqual(config.config_path(), legacy)
+            standalone.parent.mkdir()
+            standalone.write_text('focus = "all"', encoding='utf-8')
+            self.assertEqual(config.config_path(), standalone)
+            os.environ['HERDR_PLUGIN_CONFIG_DIR'] = str(explicit.parent)
+            self.assertEqual(config.config_path(), explicit)
+
+
 # ── model ────────────────────────────────────────────────────────────
 
 class ModelTest(unittest.TestCase):

@@ -179,6 +179,13 @@ keeps its explanation but leaves the tab bar alone.
 
 ## herdr-core (`hc`)
 
+The meter does not require the TUI. To migrate its settings, copy the plugin's
+`config.toml` to `$XDG_CONFIG_HOME/plan-usage/config.toml` (normally
+`~/.config/plan-usage/config.toml`) or `%APPDATA%\plan-usage\config.toml` on
+Windows. Standalone commands use that file when present; an explicit plugin
+config directory still wins. Use `focus = "all"` for Core and `plan_usage.py
+panel` for details; `open` and focused-pane detection belong to the TUI.
+
 herdr-core has no tab bar and no plugin surface, but it does report a terminal's
 own title to every client (the Herdr app, Ovis, `hc ls`). `hc_usage.sh` puts the
 same line there:
