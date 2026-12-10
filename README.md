@@ -208,9 +208,14 @@ hc_usage.ps1 once    # the Windows twin (pwsh -File hc_usage.ps1 once)
 only surface, but nothing enables them any more. To bring the meter back:
 
 ```bash
-systemctl --user link ~/dev/herdr-plan-usage/hc-usage.service   # + hc-usage.timer
+systemctl --user link ~/dev/herdr-plan-usage/hc-usage.service
+systemctl --user link ~/dev/herdr-plan-usage/hc-usage.timer    # every two minutes
 systemctl --user enable --now hc-usage.timer
 ```
+
+The timer is a local file on the Pi rather than part of this repo, so a machine
+that never had it needs the unit written out first (`OnBootSec=30s`,
+`OnUnitActiveSec=2min`, `WantedBy=timers.target`).
 
 On Windows: `Enable-ScheduledTask -TaskName HcUsage`. The script finds
 `herdr-core.exe` under `%LOCALAPPDATA%\Programs\herdr-core` and falls back to
