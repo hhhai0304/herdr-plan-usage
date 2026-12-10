@@ -14,8 +14,8 @@ Where that line shows depends on the client: herdr's tab bar (`ui.tab_bar_right`
 the browser page **https://ssh-pi.haiho.net/usage/** (`web/index.html` plus the
 `usage.json` that `plan-usage-web.timer` writes), and the Herdr app — beside its
 tab bar, with a dialog for the detail — through the `plan-usage` mod, see
-[The Herdr app](#the-herdr-app-windows-desktop). The `hc` terminal that used to
-carry the line is retired, see [herdr-core](#herdr-core-hc).
+[The Herdr app](#the-herdr-app-windows-desktop). There is no `hc` terminal
+surface any more — see [herdr-core](#herdr-core-hc).
 
 `prefix+u` opens the popup: every window of every agent, a bar per window, the
 reset on your own clock, and a plain-language reason when something cannot be read.
@@ -188,50 +188,26 @@ Windows. Standalone commands use that file when present; an explicit plugin
 config directory still wins. Use `focus = "all"` for Core and `plan_usage.py
 panel` for details; `open` and focused-pane detection belong to the TUI.
 
-**Retired surface (2026-12-10).** herdr-core has no tab bar and no plugin
-surface, so the line used to live in the title of an `hc` terminal named `usage`
-(`hc_usage.sh watch`, started by `hc-usage.timer` on the Pi and the `HcUsage` task
-on the desktop). It was removed because that terminal earned nothing: the Herdr
-app draws its own line and dialog from the same cache, and the browser page
-covers the Ovis/Herdr-free case. Keeping it also meant a terminal that had to be
-re-created within two minutes of every `hc` core restart, reboot or closed tab.
+**No `hc` surface (retired 2026-12-10).** herdr-core has no tab bar and no
+plugin surface, so the line used to live in the title of an `hc` terminal named
+`usage`, kept alive by a timer on the Pi and a scheduled task on the desktop.
+Both are gone, together with `hc_usage.sh`, `hc_usage.ps1` and their units: the
+terminal had to be re-created within two minutes of every `hc` core restart,
+reboot or closed tab, and it earned nothing — the Herdr app draws its own line
+and dialog from the same cache, and the browser page below covers every other
+client. Nothing needs to be kept alive now.
 
-The scripts stay, and `once` is still the way to print the line from a script or
-an agent (it refreshes under the same 30 s floor):
-
-```bash
-hc_usage.sh once     # print the line after a refresh
-hc_usage.ps1 once    # the Windows twin (pwsh -File hc_usage.ps1 once)
-```
-
-`start` and `watch` are still there for a machine where a terminal title *is* the
-only surface, but nothing enables them any more. To bring the meter back:
+Anything scriptable that wants the line runs the command the tab bar runs:
 
 ```bash
-systemctl --user link ~/dev/herdr-plan-usage/hc-usage.service
-systemctl --user link ~/dev/herdr-plan-usage/hc-usage.timer    # every two minutes
-systemctl --user enable --now hc-usage.timer
+python plan_usage.py bar      # one line, from the cache (5-minute floor per agent)
+python plan_usage.py refresh  # refresh now (30 s floor), then print it
+python plan_usage.py panel    # the interactive popup, in any terminal
 ```
-
-The timer is a local file on the Pi rather than part of this repo, so a machine
-that never had it needs the unit written out first (`OnBootSec=30s`,
-`OnUnitActiveSec=2min`, `WantedBy=timers.target`).
-
-On Windows: `Enable-ScheduledTask -TaskName HcUsage`. The script finds
-`herdr-core.exe` under `%LOCALAPPDATA%\Programs\herdr-core` and falls back to
-`hc`/`herdr-core` on PATH.
-
-`start` is idempotent, so restarting the unit never stacks a second terminal.
-`watch` repaints the title and the body every `REFRESH_SECONDS` (120 s); the
-fetches themselves still obey the same 5-minute floor, so both surfaces cost one
-cache, not two. The body is `plan_usage.py detail` — `panel_lines` with its live
-footer dropped, so a terminal that only repaints shows the per-window bars
-instead of keys it cannot take.
 
 ### The browser page (`web/`)
 
-The `usage` terminal already repaints the detail, but a terminal is the wrong shape
-on a phone: the same data is also a page at
+A terminal is the wrong shape on a phone, so the same data is also a page at
 
 ```
 https://ssh-pi.haiho.net/usage/
