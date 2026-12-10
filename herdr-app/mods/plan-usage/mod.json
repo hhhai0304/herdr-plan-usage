@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Plan usage",
+  "overlay": { "kind": "dialog", "width": 620 },
+  "palette": [
+    { "title": "Plan usage", "command": "mod.open", "args": { "name": "plan-usage" }, "words": "plan usage quota bar windows reset cc ds gpt opencode antigravity" }
+  ]
+}

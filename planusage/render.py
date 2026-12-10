@@ -274,6 +274,46 @@ def panel_lines(providers, data, now, busy, screen_width, settings, demo=False):
     return lines
 
 
+def provider_color(provider):
+    """The theme colour name a drawn view labels this provider with."""
+    return provider.id if provider.id in RGB else "custom"
+
+
+def detail_json(providers, data, now, settings, demo=False):
+    """The popup's detail as data, for a view that draws its own rows (the Herdr
+    desktop app's `plan-usage` mod). Texts are formatted here, so the view only
+    lays them out; `panel_lines` stays the terminal version of the same screen.
+    """
+    accounts = []
+    for provider in ordered(providers, settings, demo):
+        state = data.get(provider.id) or {}
+        err = error_of(state)
+        windows = []
+        for w in windows_now(state, now):
+            used = w["used"] if isinstance(w.get("used"), (int, float)) else None
+            windows.append({
+                "label": label_of(w),
+                "used": round(used) if used is not None else None,
+                "amount": w.get("amount") or "",
+                "severity": sev(used) if used is not None else "track",
+                "reset": (f"{fmt_left(w['resets_at'], now)} \u00b7 {fmt_clock(w['resets_at'], now)}"
+                          if w.get("resets_at") else ""),
+            })
+        accounts.append({
+            "id": provider.id,
+            "name": provider.name,
+            "color": provider_color(provider),
+            "plan": state.get("plan") or "",
+            "account": state.get("account") or "",
+            "windows": windows,
+            "error": error_text(err) if err else None,
+            "updated": fmt_ago(state["fetched_at"], now) if state.get("fetched_at") else None,
+        })
+    fetched = [data[p.id]["fetched_at"] for p in providers if (data.get(p.id) or {}).get("fetched_at")]
+    return {"accounts": accounts,
+            "updated": fmt_ago(min(fetched), now) if fetched else None}
+
+
 # ── setup ────────────────────────────────────────────────────────────
 
 def setup_lines(rows, cursor, note, screen_width):

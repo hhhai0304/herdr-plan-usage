@@ -602,6 +602,43 @@ class RenderTest(TempEnv):
         deep = next(line for line in lines if "DeepSeek" in line)
         self.assertIn("label \"DS\"", deep)
 
+    def test_detail_json_is_data_not_a_screen(self):
+        # What the Herdr app's mod draws: numbers stay numbers, texts arrive formatted.
+        now = 1_000_000
+        doc = render.detail_json(self.providers(), self.states(now), now, config.load())
+        by_id = {a["id"]: a for a in doc["accounts"]}
+        self.assertEqual(by_id["codex"]["plan"], "Plus")
+        self.assertEqual(by_id["codex"]["windows"][0]["used"], 12)
+        self.assertEqual(by_id["codex"]["windows"][0]["label"], "5h")
+        self.assertIn("\u00b7", by_id["codex"]["windows"][0]["reset"])
+        self.assertNotIn("\x1b", json.dumps(doc))  # no colour escapes in data
+        balance = by_id["deepseek"]["windows"][0]
+        self.assertIsNone(balance["used"])
+        self.assertEqual(balance["amount"], "$6.43")
+        self.assertEqual(balance["reset"], "")  # a balance has no reset time
+        self.assertEqual(by_id["opencode"]["error"], "No active subscription")
+        self.assertIn("updated", doc)
+
+    def test_detail_json_severity_follows_the_percentage(self):
+        provider = Provider("codex", "Codex", "GPT", "codex", "?",
+                            lambda: {}, lambda: ("login", "x"), "")
+        now = 1_000_000
+        for used, expected in ((10, "green"), (55, "yellow"), (80, "red")):
+            data = {"codex": {"fetched_at": now, "error": None,
+                               "windows": [window("session", used=used, resets_at=now + 600)]}}
+            got = render.detail_json([provider], data, now, config.load())["accounts"][0]
+            self.assertEqual(got["windows"][0]["severity"], expected)
+
+    def test_detail_json_zeroes_a_window_whose_reset_passed(self):
+        provider = Provider("codex", "Codex", "GPT", "codex", "?",
+                            lambda: {}, lambda: ("login", "x"), "")
+        now = 1_000_000
+        data = {"codex": {"fetched_at": now, "error": None,
+                           "windows": [window("session", used=97, resets_at=now - 60)]}}
+        got = render.detail_json([provider], data, now, config.load())["accounts"][0]
+        self.assertEqual(got["windows"][0]["used"], 0)
+        self.assertEqual(got["windows"][0]["reset"], "")
+
 
 # ── registry + credentials ───────────────────────────────────────────
 

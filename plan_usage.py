@@ -6,6 +6,8 @@
   plan_usage.py setup      toggle agents, edit labels, check what was detected
   plan_usage.py detect     what is on this machine right now (text or --json)
   plan_usage.py detail     the panel's body as plain text (a terminal body, --width N)
+  plan_usage.py json [now] the same detail as JSON, for a view that draws its own rows
+                           (`now`: at most 30 s old, the popup's `r`)
   plan_usage.py web        JSON for the browser page (`web/index.html`)
   plan_usage.py probe ID   one provider's normalized answer, without touching the cache
   plan_usage.py refresh    refresh now and print the bar line
@@ -41,8 +43,8 @@ for _stream in (sys.stdout, sys.stderr):
 from planusage import cache, config, render, ui          # noqa: E402
 from planusage.providers import registry                 # noqa: E402
 
-COMMANDS = ("bar", "panel", "setup", "detect", "detail", "web", "probe", "refresh", "snippet",
-            "shim", "event", "open")
+COMMANDS = ("bar", "panel", "setup", "detect", "detail", "json", "web", "probe", "refresh",
+            "snippet", "shim", "event", "open")
 
 
 def detected(settings, providers, data, as_json):
@@ -102,6 +104,13 @@ def main():
         data = cache.demo(providers) if demo else cache.load()
         lines = render.panel_lines(providers, data, time.time(), False, width, settings, demo)
         print("\n".join(lines[:-1]).rstrip())
+    elif command == "json":
+        # What the Herdr app's `plan-usage` mod draws instead of peeking a terminal:
+        # every provider and every window it has, with the texts already formatted.
+        data = cache.demo(providers) if demo else cache.refresh(
+            providers, cache.MANUAL_MIN_AGE if argv[1:] == ["now"] else cache.PANEL_MAX_AGE, settings)
+        print(json.dumps(render.detail_json(providers, data, time.time(), settings, demo),
+                         ensure_ascii=False))
     elif command == "probe":
         target = argv[1] if len(argv) > 1 else ""
         provider = next((p for p in providers if p.id == target), None)

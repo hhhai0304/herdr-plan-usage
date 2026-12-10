@@ -11,9 +11,11 @@ GPT 12/02 4h21m · OR $0.00/$1.00 6d15h · DS $6.43 · AGY 00% 6d23h · CC 01/00
 ```
 
 Where that line shows depends on the client: herdr's tab bar (`ui.tab_bar_right`),
-the title of an `hc` terminal named `usage` (herdr-core, Ovis, `hc ls`), and the
-status bar of the Herdr app through the `usage-status` mod — see
-[The Herdr app](#the-herdr-app-windows-desktop).
+the browser page **https://ssh-pi.haiho.net/usage/** (`web/index.html` plus the
+`usage.json` that `plan-usage-web.timer` writes), and the Herdr app — beside its
+tab bar, with a dialog for the detail — through the `plan-usage` mod, see
+[The Herdr app](#the-herdr-app-windows-desktop). The `hc` terminal that used to
+carry the line is retired, see [herdr-core](#herdr-core-hc).
 
 `prefix+u` opens the popup: every window of every agent, a bar per window, the
 reset on your own clock, and a plain-language reason when something cannot be read.
@@ -168,7 +170,7 @@ command = "my-usage-script"
 |---|---|
 | tab bar | every 15 s, but it only reads the cache |
 | cache | one fetch per agent per 5 minutes, in the background |
-| popup | one fetch per agent per 2 minutes |
+| popup / the app's dialog (`json`) | one fetch per agent per 2 minutes |
 | agent turn ends | a fetch if 2 minutes have passed |
 | `r` / the refresh action | one fetch per agent per 30 s |
 
@@ -186,36 +188,40 @@ Windows. Standalone commands use that file when present; an explicit plugin
 config directory still wins. Use `focus = "all"` for Core and `plan_usage.py
 panel` for details; `open` and focused-pane detection belong to the TUI.
 
-herdr-core has no tab bar and no plugin surface, but it does report a terminal's
-own title to every client (the Herdr app, Ovis, `hc ls`). `hc_usage.sh` puts the
-same line there:
+**Retired surface (2026-12-10).** herdr-core has no tab bar and no plugin
+surface, so the line used to live in the title of an `hc` terminal named `usage`
+(`hc_usage.sh watch`, started by `hc-usage.timer` on the Pi and the `HcUsage` task
+on the desktop). It was removed because that terminal earned nothing: the Herdr
+app draws its own line and dialog from the same cache, and the browser page
+covers the Ovis/Herdr-free case. Keeping it also meant a terminal that had to be
+re-created within two minutes of every `hc` core restart, reboot or closed tab.
+
+The scripts stay, and `once` is still the way to print the line from a script or
+an agent (it refreshes under the same 30 s floor):
 
 ```bash
-hc_usage.sh start    # start the "usage" terminal if it is not up yet
-hc_usage.sh once     # refresh now and print the line (cron, an agent, a script)
+hc_usage.sh once     # print the line after a refresh
+hc_usage.ps1 once    # the Windows twin (pwsh -File hc_usage.ps1 once)
 ```
 
-`hc-usage.service` (a systemd **user** unit) runs `start` at login:
+`start` and `watch` are still there for a machine where a terminal title *is* the
+only surface, but nothing enables them any more. To bring the meter back:
 
 ```bash
-systemctl --user link ~/dev/herdr-plan-usage/hc-usage.service
-systemctl --user enable --now hc-usage.service
+systemctl --user link ~/dev/herdr-plan-usage/hc-usage.service   # + hc-usage.timer
+systemctl --user enable --now hc-usage.timer
 ```
 
-Windows has the same script as `hc_usage.ps1` (`pwsh -File hc_usage.ps1 start`), run
-at logon by a task; it finds `herdr-core.exe` under `%LOCALAPPDATA%\Programs\herdr-core`
-and falls back to `hc`/`herdr-core` on PATH.
+On Windows: `Enable-ScheduledTask -TaskName HcUsage`. The script finds
+`herdr-core.exe` under `%LOCALAPPDATA%\Programs\herdr-core` and falls back to
+`hc`/`herdr-core` on PATH.
 
 `start` is idempotent, so restarting the unit never stacks a second terminal.
-The terminal runs `hc_usage.sh watch`, which repaints the title and the body
-every `REFRESH_SECONDS` (120 s); the fetches themselves still obey the same
-5-minute floor, so running both surfaces costs one cache, not two.
-
-The body is the popup's own detail, not a summary — `plan_usage.py detail`
-prints `panel_lines` with its live footer dropped, so a terminal that only
-repaints shows the per-window bars, percentages and reset times instead of a
-menu of keys it cannot take. `--width N` widens it past the 88 columns it was
-drawn for.
+`watch` repaints the title and the body every `REFRESH_SECONDS` (120 s); the
+fetches themselves still obey the same 5-minute floor, so both surfaces cost one
+cache, not two. The body is `plan_usage.py detail` — `panel_lines` with its live
+footer dropped, so a terminal that only repaints shows the per-window bars
+instead of keys it cannot take.
 
 ### The browser page (`web/`)
 
@@ -246,44 +252,55 @@ browser — the logins stay on the machine.
 
 The app has no tab-bar plugin surface, and its `tabs` mod only follows the live
 title of a terminal whose program is a known *agent* (`if (!lead?.program?.agent)
-return base;`) — a `pwsh` meter terminal therefore shows up as "pwsh", never as
-the line. So the app gets the meter from a **personal mod** instead: it renders
-the line into the shipped status bar and opens the terminal's panel on click or
-from the command palette.
+return base;`). So the app gets the meter from a **personal mod** that draws it:
+the line sits in its own block to the right of the tab bar, and clicking it opens
+the same detail as a dialog. Neither needs a terminal or `hc`: the mod asks
+`plan_usage.py` for the line (`bar`) and for the rows (`json`).
 
 | Piece | Where |
 |---|---|
-| `usage-status` mod (the meter, the palette entry) | `herdr-app/mods/usage-status/` → `~/.config/herdr-app/mods/usage-status/` |
-| `main-usage` layout (the clone whose status block uses that mod) | `~/.config/herdr-app/layouts/main-usage.json` |
+| `plan-usage` mod (the line, the dialog, the palette entry) | `herdr-app/mods/plan-usage/` → `~/.config/herdr-app/mods/plan-usage/` |
+| `main-usage` layout (the clone whose `tab-row` holds that block) | `~/.config/herdr-app/layouts/main-usage.json` |
 
 Install on a machine that has the app (once; both files are personal, so the app
 never overwrites them):
 
 ```sh
-herdr-app do mod.clone '{"name":"workspace-status","as":"usage-status"}'
-#   then replace mods/usage-status/main.js + mod.json with this repo's copies
+mkdir -p ~/.config/herdr-app/mods/plan-usage
+#   copy main.js + mod.json from herdr-app/mods/plan-usage/ there
 herdr-app do layout.clone '{"name":"main","as":"main-usage"}'
-#   then in layouts/main-usage.json: the "status" block's "mod" is "usage-status"
-herdr-app check ~/.config/herdr-app/mods/usage-status
+#   then wrap the "tabs" block in a row and add the "usage" block beside it
+herdr-app check ~/.config/herdr-app/mods/plan-usage
 ```
 
+```json
+{ "id": "tab-row", "type": "row", "size": { "px": 42 }, "resizable": false,
+  "children": [
+    { "id": "tabs", "type": "block", "content": { "mod": "tabs" }, "window_drag": true },
+    { "id": "usage", "type": "block", "size": { "px": 260 }, "window_drag": true,
+      "content": { "mod": "plan-usage", "props": { "fit": "usage" } } } ] }
+```
+
+- `"props": { "fit": "usage" }` makes the mod `layout.resize` that block to the
+  width of the line as it repaints; without it the block keeps 260 px and leaves
+  a gap when the line is short. The `42` is this layout's tab-bar height — keep
+  whatever `main` on that machine uses.
 - The mod runs `plan_usage.py bar` (same 5-minute floor) every 60 s and paints
-  the last line it read; a machine without the script simply shows no meter.
-- Clicking the meter, or `Ctrl+Shift+P` → **Usage panel**, peeks the live
-  `usage` terminal: the same detail the herdr popup showed (every window with
-  its bar, percentage and reset, and every balance row). The address is resolved
-  from `terminals()` each time, because it changes on restart. The interactive
-  panel (`s` setup, `r` refresh) stays a shell command, `plan_usage.py panel` —
-  a tab started from the mod outlives the program and leaves a shell behind.
-- The **↻** beside the meter (or `Ctrl+Shift+P` → **Usage refresh**) re-asks
-  every provider now: `plan_usage.py refresh` under its own 30 s floor, and the
-  line it prints is painted immediately. Re-reading the plain cache would show
-  nothing for up to a five-minute floor and read as a button that does not work.
+  the last line it read; a machine without the script shows `Plan usage`.
+- Clicking the line, or `Ctrl+Shift+P` → **Plan usage**, opens the dialog: the
+  mod runs `plan_usage.py json` for every window of every provider, draws a bar
+  per window, and re-reads it every 30 s. `r` refreshes now (`json now`, the
+  same 30 s floor), `q` or Esc closes. The interactive panel (`s` setup) stays a
+  shell command, `plan_usage.py panel` — a tab started from the mod outlives the
+  program and leaves a shell behind.
+- `mod.json` declares `"overlay": { "kind": "dialog", "width": 620 }`, which the
+  app honours as it does for its own `machine-add` (checked on 0.1.18; the source
+  machine for that shape ran 0.1.21).
 - A clone is yours forever: app updates to the shipped `main` layout and
-  `workspace-status` mod do **not** reach `main-usage` / `usage-status`. After a
-  notable app update, re-clone both and re-apply the two edits.
-- The `usage` terminal itself is unchanged (no `herdr.space` label): it stays out
-  of the app's tabs, where a `pwsh` tab would only add noise.
+  `workspace-status` mod do **not** reach `main-usage` / `plan-usage`. After a
+  notable app update, re-clone the layout and re-apply the `tab-row` edit.
+- Deploying the repo copy is two files; the app writes `jsconfig.json` and the
+  `.d.ts` beside them itself.
 
 ## Security
 
@@ -300,8 +317,9 @@ Read-only, by design:
 ## Development
 
 ```bash
-python -m unittest discover -s tests -t . -v      # 63 tests, no network, no credentials
+python -m unittest discover -s tests -t . -v      # 73 tests, no network, no credentials
 python plan_usage.py bar --demo                    # sample line
+python plan_usage.py json --demo                   # what the app's dialog draws
 python plan_usage.py panel --demo                   # sample popup (q closes)
 python plan_usage.py probe antigravity             # one provider's normalized answer, no cache write
 herdr plugin link .                                 # develop against this checkout
