@@ -1,23 +1,18 @@
 """The two interactive screens: the usage popup and the setup pane.
 
-Keys work on POSIX (termios) and on Windows (msvcrt), because herdr runs the popup
-in whatever console it has.
+Keys work on POSIX (termios) and on Windows (msvcrt), because the popup runs in
+whatever console the caller has.
 """
 from __future__ import annotations
 
-import json
 import os
 import select
-import shlex
 import shutil
-import subprocess
 import sys
 import threading
 import time
-from pathlib import Path
 
-from . import cache, config, render
-from .config import PLUGIN_ID
+from . import cache, render
 from .providers import visible
 
 if sys.platform == "win32":
@@ -175,8 +170,6 @@ def setup_key(key, rows, cursor, settings, refresher, screen):
             settings.save()
     elif key in (b"r", b"R"):
         refresher.kick(cache.MANUAL_MIN_AGE)
-    elif key in (b"c", b"C"):
-        return cursor, "Copied." if copy(snippet()) else "No clipboard tool found."
     return cursor, ""
 
 
@@ -206,37 +199,6 @@ def rows_of(providers, settings, data, demo=False):
             "source": detected.get("detail") or "",
         })
     return rows
-
-
-def snippet():
-    path = shim_path()
-    command = json_quote(shlex.quote(str(path)) if sys.platform != "win32" else f'"{path}"')
-    return (
-        "[ui]\n"
-        "tab_bar_right = [\n"
-        f'  {{ type = "command", command = {command}, interval_seconds = 15, timeout_seconds = 25 }},\n'
-        "]\n\n"
-        "[[keys.command]]\n"
-        'key = "prefix+u"\n'
-        'type = "plugin_action"\n'
-        f'command = "{PLUGIN_ID}.open"\n'
-        'description = "plan usage"\n'
-    )
-
-
-def json_quote(text):
-    return json.dumps(text)
-
-
-def copy(text):
-    for cmd in (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"],
-                ["xsel", "-b", "-i"], ["clip"]):
-        if shutil.which(cmd[0]):
-            try:
-                return subprocess.run(cmd, input=text, text=True).returncode == 0
-            except OSError:
-                continue
-    return False
 
 
 def edit_label(screen, current):
@@ -283,36 +245,3 @@ def setup(settings, providers, demo=False):
             if key in QUIT:
                 break
             cursor, note = setup_key(key, rows, cursor, settings, refresher, screen)
-
-
-# ── tab bar shim ─────────────────────────────────────────────────────
-
-def shim_path():
-    name = "tab-bar.cmd" if sys.platform == "win32" else "tab-bar.sh"
-    return config.plugin_config_dir() / name
-
-
-def write_shim():
-    """config.toml points the tab bar at this file, and this file points at wherever
-    the plugin is installed now. herdr's managed checkout path is internal and has
-    changed before; the plugin config dir is the documented stable place."""
-    path = shim_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    python = str(sys.executable)
-    script = str(main_script())
-    if sys.platform == "win32":
-        body = ("@echo off\r\nrem Written by Plan Usage on setup and on every herdr start. Do not edit.\r\n"
-                f'"{python}" "{script}" bar\r\n')
-        tmp.write_bytes(body.encode("utf-8"))
-    else:
-        tmp.write_text("#!/bin/sh\n# Written by Plan Usage on setup and on every herdr start. Do not edit.\n"
-                       f"exec {shlex.quote(python)} {shlex.quote(script)} bar\n", encoding="utf-8")
-        tmp.chmod(0o755)
-    os.replace(tmp, path)  # the tab bar may run it at any moment; never let it see half a file
-    return path
-
-
-def main_script():
-    """The absolute path of plan_usage.py — argv[0] is relative when herdr runs it."""
-    return Path(__file__).resolve().parent.parent / "plan_usage.py"

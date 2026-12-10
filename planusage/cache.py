@@ -23,11 +23,10 @@ if sys.platform == "win32":
 else:
     import fcntl
 
-BAR_MAX_AGE = 300     # the tab bar redraws every 15 s; this is the floor between fetches
+BAR_MAX_AGE = 300     # the line repaints every 60 s; this is the floor between fetches
 PANEL_MAX_AGE = 120   # the popup is the user watching: fresher, but still gentle
-EVENT_MIN_AGE = 120   # an agent turn just ended, so usage moved
 MANUAL_MIN_AGE = 30   # `r` in the popup and the refresh action
-FETCH_DEADLINE = 15   # herdr kills a tab bar command at 25 s
+FETCH_DEADLINE = 15   # a repaint gives one command 25 s
 
 
 def cache_file():

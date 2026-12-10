@@ -1,8 +1,8 @@
 # Plan Usage
 
-Every agent's usage meters in the herdr tab bar, plus one popup with the detail.
+Every agent's usage meters in one line, plus one detail screen.
 
-The tab bar line is one segment per agent, showing only the numbers that matter:
+The line is one segment per agent, showing only the numbers that matter:
 timed quotas as percentages (`GPT 12/02` = 12% of the 5-hour window, 2% of the
 weekly), money meters as amounts (`DS $6.43`), and the countdown to the next reset.
 
@@ -10,16 +10,15 @@ weekly), money meters as amounts (`DS $6.43`), and the countdown to the next res
 GPT 12/02 4h21m · OR $0.00/$1.00 6d15h · DS $6.43 · AGY 00% 6d23h · CC 01/00 $69.86 3h11m
 ```
 
-Where that line shows depends on the client: herdr's tab bar (`ui.tab_bar_right`),
-the browser page **https://ssh-pi.haiho.net/usage/** (`web/index.html` plus the
-`usage.json` that `plan-usage-web.timer` writes), and the Herdr app — beside its
-tab bar, with a dialog for the detail — through the `plan-usage` mod, see
-[The Herdr app](#the-herdr-app-windows-desktop). There is no `hc` terminal
-surface any more — see [herdr-core](#herdr-core-hc).
+Three surfaces, one cache: the browser page
+**https://ssh-pi.haiho.net/usage/** (`web/index.html` plus the `usage.json` that
+`plan-usage-web.timer` writes), the Herdr app — beside its tab bar, with a dialog
+for the detail — through the `plan-usage` mod, and the popup in any terminal.
+There is no `hc` terminal surface any more, see [herdr-core](#herdr-core-hc).
 
-`prefix+u` opens the popup: every window of every agent, a bar per window, the
-reset on your own clock, and a plain-language reason when something cannot be read.
-`s` in the popup opens the settings screen; `s` again goes back.
+`python plan_usage.py panel` opens the popup: every window of every agent, a bar
+per window, the reset on your own clock, and a plain-language reason when something
+cannot be read. `s` in the popup opens the settings screen; `s` again goes back.
 
 ```
   ⚠ 1 agent without a reading — see below
@@ -50,38 +49,20 @@ reset on your own clock, and a plain-language reason when something cannot be re
 
 ## Install
 
+No package, no manifest, nothing to build — stdlib Python 3.9+ and the checkout:
+
 ```bash
-herdr plugin install hhhai0304/herdr-plan-usage
-herdr plugin action invoke hhhai0304.plan-usage.setup   # prints the config snippet, `c` copies it
+git clone https://github.com/hhhai0304/herdr-plan-usage
+python plan_usage.py bar      # the line, from the cache
+python plan_usage.py panel    # the popup: s settings · r refresh · q close
 ```
 
-Requires Python 3.9+ reachable as `python` (what the manifest calls) — a POSIX host
-that only ships `python3` needs a `python` symlink on PATH. Nothing else: no build
-step, no dependencies, stdlib only.
-
-Paste the snippet into `~/.config/herdr/config.toml`. If that file already has a
-`[ui]` table, move the keys into it — TOML does not allow a second `[ui]` — and if
-`tab_bar_right` already lists something, add the entry to the array instead of
-replacing it.
-
-```toml
-[ui]
-tab_bar_right = [
-  { type = "command", command = "$HOME/.config/herdr/plugins/config/hhhai0304.plan-usage/tab-bar.sh", interval_seconds = 15, timeout_seconds = 25 },
-]
-
-[[keys.command]]
-key = "prefix+u"
-type = "plugin_action"
-command = "hhhai0304.plan-usage.open"
-description = "plan usage"
-```
-
-Then `herdr server reload-config` (or restart herdr).
-
-`tab-bar.sh` is a one-line shim the plugin rewrites on setup and on every herdr
-start, so the config keeps working when herdr's internal install path changes.
-On Windows the shim is `%APPDATA%\herdr\plugins\config\hhhai0304.plan-usage\tab-bar.cmd`.
+A client draws that line itself; this repo ships two such clients — the
+[Herdr app mod](#the-herdr-app-windows-desktop) and the
+[browser page](#the-browser-page-web). Settings live in
+`~/.config/plan-usage/config.toml` (`%APPDATA%\plan-usage\config.toml` on
+Windows) and the `setup` pane writes them; a machine with no file at all runs on
+the defaults.
 
 ## What it detects
 
@@ -106,7 +87,7 @@ API keys for OpenCode Go, DeepSeek and Command Code, so a machine that only uses
 
 ## Setup pane
 
-`s` inside the popup, or `herdr plugin action invoke hhhai0304.plan-usage.setup`.
+`s` inside the popup, or `python plan_usage.py setup`.
 
 | Key | |
 |---|---|
@@ -115,12 +96,11 @@ API keys for OpenCode Go, DeepSeek and Command Code, so a machine that only uses
 | `b` | include / exclude it from the tab bar (the popup keeps it) |
 | `l` | edit its tab bar label (Enter keeps, Esc cancels, empty resets) |
 | `r` | refresh now |
-| `c` | copy the config snippet |
 | `s` | back to the usage screen (the standalone pane has no usage screen; `q` closes) |
 | `q` | close |
 
-Every change is written to `config.toml` in the plugin config directory
-(`herdr plugin config-dir hhhai0304.plan-usage`) the moment you make it.
+Every change is written to `~/.config/plan-usage/config.toml`
+(`%APPDATA%\plan-usage\config.toml` on Windows) the moment you make it.
 
 ## Config
 
@@ -128,7 +108,6 @@ All keys, with defaults, live in [`config.example.toml`](config.example.toml). T
 ones that change the tab bar line:
 
 ```toml
-focus = "all"          # all · agent-first · agent-only (follow the focused pane's agent)
 bar_errors = false     # true = an agent with no reading shows `⚠` instead of nothing
 order = ["codex", "deepseek"]        # explicit order, the rest follow
 separator = " · "
@@ -181,12 +160,11 @@ keeps its explanation but leaves the tab bar alone.
 
 ## herdr-core (`hc`)
 
-The meter does not require the TUI. To migrate its settings, copy the plugin's
-`config.toml` to `$XDG_CONFIG_HOME/plan-usage/config.toml` (normally
-`~/.config/plan-usage/config.toml`) or `%APPDATA%\plan-usage\config.toml` on
-Windows. Standalone commands use that file when present; an explicit plugin
-config directory still wins. Use `focus = "all"` for Core and `plan_usage.py
-panel` for details; `open` and focused-pane detection belong to the TUI.
+There is no TUI plugin any more (removed 2026-12-10 with the TUI itself), so the
+settings file is the only one that matters: `$XDG_CONFIG_HOME/plan-usage/config.toml`
+(normally `~/.config/plan-usage/config.toml`) or `%APPDATA%\plan-usage\config.toml`
+on Windows. A machine that still has the old `herdr/plugins/config/hhhai0304.plan-usage/`
+file can copy it there and forget the old path.
 
 **No `hc` surface (retired 2026-12-10).** herdr-core has no tab bar and no
 plugin surface, so the line used to live in the title of an `hc` terminal named
@@ -303,7 +281,6 @@ python plan_usage.py bar --demo                    # sample line
 python plan_usage.py json --demo                   # what the app's dialog draws
 python plan_usage.py panel --demo                   # sample popup (q closes)
 python plan_usage.py probe antigravity             # one provider's normalized answer, no cache write
-herdr plugin link .                                 # develop against this checkout
 ```
 
 Adding an agent: one `Provider(...)` entry in `planusage/providers.py` — its
@@ -313,7 +290,7 @@ else (cache, bar, popup, setup, staleness) is generic.
 
 ## Credit
 
-The popup layout, the tab bar shim and the event-driven refresh come from
+The popup layout comes from
 [Plan Meter](https://github.com/JunSeo99/herdr-plan-meter) (MIT) — this is a
 multi-provider rewrite of the same idea, with detection, per-agent labels and
 selection. Licensed MIT, see [LICENSE](LICENSE).

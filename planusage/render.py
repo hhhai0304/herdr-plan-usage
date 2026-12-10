@@ -1,10 +1,7 @@
 """Rendering: one line for the tab bar, one screen for the popup, one for setup."""
 from __future__ import annotations
 
-import json
-import os
 import re
-import subprocess
 
 from .model import (fmt_ago, fmt_clock, fmt_left, headline, label_of, next_reset, pct,
                     select, windows_now)
@@ -103,49 +100,12 @@ def provider_label(provider, settings):
 
 # ── tab bar ──────────────────────────────────────────────────────────
 
-AGENT_PROVIDER = {"claude": "claude", "codex": "codex", "opencode": "opencode",
-                  "agy": "antigravity", "antigravity": "antigravity",
-                  "command-code": "commandcode"}
-
-
-def focused_provider():
-    """The provider whose agent runs in the focused herdr pane, if any.
-
-    Best effort by design: no focused pane, no herdr binary or no agent in the
-    pane all mean "no opinion", never an error.
-    """
-    binary = os.environ.get("HERDR_BIN_PATH") or "herdr"
-    try:
-        panes = json.loads(subprocess.run([binary, "pane", "list"], capture_output=True,
-                                          text=True, timeout=3).stdout)["result"]["panes"]
-        pane = next((p for p in panes if p.get("focused")), None)
-        if not pane:
-            return None
-        info = json.loads(subprocess.run([binary, "pane", "process-info", "--pane", pane["pane_id"]],
-                                         capture_output=True, text=True, timeout=3).stdout)
-        processes = info["result"]["process_info"]["foreground_processes"]
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-        return None
-    for process in processes:
-        name = (process.get("name") or "").split(".")[0].lower()
-        if name in AGENT_PROVIDER:
-            return AGENT_PROVIDER[name]
-    return None
-
-
 def ordered(providers, settings, demo=False):
-    """Provider order the tab bar and the popup use, after the `focus` rule."""
-    shown = [p for p in providers if demo or visible(p, settings)]
-    if settings.focus == "all":
-        return shown
-    focused = focused_provider()
-    if not focused:
-        return shown
-    if settings.focus == "agent-only":
-        only = [p for p in shown if p.id == focused or p.id.startswith(f"{focused}2")]
-        return only or shown
-    first = [p for p in shown if p.id == focused]
-    return first + [p for p in shown if p.id != focused]
+    """The providers a surface may show: the enabled ones, or all of them for a demo.
+
+    Ordering is the registry's (config `order` first), so this only filters.
+    """
+    return [p for p in providers if demo or visible(p, settings)]
 
 
 def provider_part(provider, state, now, settings):
@@ -344,7 +304,7 @@ def setup_lines(rows, cursor, note, screen_width):
         lines.append("  " + head + " " * gap + fg(colour, clipped))
     lines += ["", "  " + fg("green", note) if note else "",
               "  " + fg("dim", cut("\u2191\u2193 move \u00b7 space show/hide \u00b7 b bar \u00b7 l label \u00b7 r refresh "
-                                  "\u00b7 c snippet \u00b7 s back \u00b7 q close",
+                                  "\u00b7 s back \u00b7 q close",
                                   screen_width - 2))]
     return lines
 

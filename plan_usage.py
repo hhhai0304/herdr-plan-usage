@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Plan Usage — every agent signed in on this machine, in the herdr tab bar.
+"""Plan Usage — every agent signed in on this machine: one line, plus one detail screen.
 
-  plan_usage.py bar        one line for herdr's ui.tab_bar_right (reads the cache)
+  plan_usage.py bar        one line (reads the cache)
   plan_usage.py panel      the popup: s settings · r refresh · q close
   plan_usage.py setup      toggle agents, edit labels, check what was detected
   plan_usage.py detect     what is on this machine right now (text or --json)
@@ -11,10 +11,6 @@
   plan_usage.py web        JSON for the browser page (`web/index.html`)
   plan_usage.py probe ID   one provider's normalized answer, without touching the cache
   plan_usage.py refresh    refresh now and print the bar line
-  plan_usage.py snippet    the config.toml snippet for a fresh install
-  plan_usage.py shim       (re)write the tab bar shim — runs on every herdr start
-  plan_usage.py event      plugin event hook: refresh when an agent turn ends
-  plan_usage.py open [panel|setup]   open a pane (what the manifest actions call)
 
 Add `--demo` (or PLAN_USAGE_DEMO=1) to bar/panel/setup to render sample data
 without reading a credential or calling a network endpoint.
@@ -25,7 +21,6 @@ percentages and reset times, never a token.
 """
 import json
 import os
-import subprocess
 import sys
 import time
 
@@ -43,8 +38,7 @@ for _stream in (sys.stdout, sys.stderr):
 from planusage import cache, config, render, ui          # noqa: E402
 from planusage.providers import registry                 # noqa: E402
 
-COMMANDS = ("bar", "panel", "setup", "detect", "detail", "json", "web", "probe", "refresh",
-            "snippet", "shim", "event", "open")
+COMMANDS = ("bar", "panel", "setup", "detect", "detail", "json", "web", "probe", "refresh")
 
 
 def detected(settings, providers, data, as_json):
@@ -119,23 +113,6 @@ def main():
         result = cache.attempt(provider)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         sys.exit(1 if result.get("error") else 0)
-    elif command == "snippet":
-        print(ui.snippet())
-    elif command == "shim":
-        ui.write_shim()
-    elif command == "event":
-        # a status that leaves "working" means a turn finished (done, idle, blocked on a prompt)
-        try:
-            event = json.loads(os.environ.get("HERDR_PLUGIN_EVENT_JSON") or "{}")
-        except ValueError:
-            event = {}
-        if event.get("agent_status") not in (None, "working"):
-            cache.refresh(providers, cache.EVENT_MIN_AGE, settings)
-    elif command == "open":
-        entry = argv[1] if len(argv) > 1 else "panel"
-        herdr = os.environ.get("HERDR_BIN_PATH") or "herdr"
-        sys.exit(subprocess.run([herdr, "plugin", "pane", "open", "--plugin", config.PLUGIN_ID,
-                                 "--entrypoint", entry]).returncode)
 
 
 if __name__ == "__main__":

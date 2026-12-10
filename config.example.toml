@@ -1,18 +1,18 @@
-# Every agent's usage meters in the herdr tab bar.
+# Every agent's usage meters: the line a client draws, plus the detail screen.
 #
-# Copy this file to the plugin's config directory and edit what you need:
+# Copy this file to the settings path and edit what you need:
 #
-#   herdr plugin config-dir hhhai0304.plan-usage
+#   ~/.config/plan-usage/config.toml          (Linux, macOS)
+#   %APPDATA%\plan-usage\config.toml          (Windows)
 #
-# The setup pane (prefix+u, then the `setup` action) writes the same keys, so this
-# file is a reference — the plugin also runs with no config at all.
+# The setup pane (`python plan_usage.py setup`, or `s` in the popup) writes the
+# same keys, so this file is a reference — the tool also runs with no config.
 
 # ── global ───────────────────────────────────────────────────────────
 lang = "en"                 # the UI is English; kept for future translations
 icons = "text"              # text = labels only · nerd = a Nerd Font glyph before each label
 separator = " · "           # between two providers in the tab bar
 stale_after = 900           # seconds before a reading is marked with `~`
-focus = "all"               # all · agent-first (focused pane's agent first) · agent-only
 bar_errors = false          # true = a provider with no reading shows `⚠` in the tab bar
 # order = ["codex", "deepseek", "openrouter"]   # default: registry order
 

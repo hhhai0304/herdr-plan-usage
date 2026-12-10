@@ -1,4 +1,4 @@
-"""Config file, defaults and the herdr paths this plugin lives in.
+"""Config file and defaults for the standalone meter.
 
 The file is a small, hand-editable TOML subset so a user can change everything
 without a TUI. The setup pane writes the same file; unknown lines are preserved.
@@ -7,7 +7,6 @@ without a TUI. The setup pane writes the same file; unknown lines are preserved.
     icons = "text"              text | nerd
     separator = " \u00b7 "
     stale_after = 900           seconds before a reading is marked stale
-    focus = "all"               all | agent-first | agent-only
     bar_errors = false          show a provider with no reading as `\u26a0`
     order = ["codex", "claude"] optional explicit provider order
 
@@ -25,14 +24,11 @@ import re
 import sys
 from pathlib import Path
 
-PLUGIN_ID = "hhhai0304.plan-usage"
-
 DEFAULTS = {
     "lang": "en",
     "icons": "text",
     "separator": " \u00b7 ",
     "stale_after": "900",
-    "focus": "all",
     "bar_errors": "false",
     "order": "[]",
 }
@@ -41,22 +37,6 @@ PROVIDER_KEYS = ("enabled", "bar", "label", "windows", "command", "name", "plan"
 
 
 # ── paths ────────────────────────────────────────────────────────────
-
-def herdr_dir():
-    path = os.environ.get("HERDR_CONFIG_PATH")
-    return Path(path).expanduser().parent if path else Path.home() / ".config" / "herdr"
-
-
-def plugin_config_dir():
-    """herdr passes this to plugin commands but not to tab bar commands, so the
-    fallback is the documented per-platform location."""
-    base = os.environ.get("HERDR_PLUGIN_CONFIG_DIR")
-    if base:
-        return Path(base)
-    if sys.platform == "win32" and os.environ.get("APPDATA"):
-        return Path(os.environ["APPDATA"]) / "herdr" / "plugins" / "config" / PLUGIN_ID
-    return herdr_dir() / "plugins" / "config" / PLUGIN_ID
-
 
 def cache_dir():
     override = os.environ.get("XDG_CACHE_HOME")
@@ -68,12 +48,10 @@ def cache_dir():
 
 
 def config_path():
-    if not os.environ.get("HERDR_PLUGIN_CONFIG_DIR"):
-        base = os.environ.get("APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME")
-        standalone = Path(base or Path.home() / ".config") / "plan-usage" / "config.toml"
-        if standalone.is_file():
-            return standalone
-    return plugin_config_dir() / "config.toml"
+    """The settings file: `$XDG_CONFIG_HOME/plan-usage/config.toml` (`~/.config`
+    by default), `%APPDATA%\\plan-usage\\config.toml` on Windows."""
+    base = os.environ.get("APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME")
+    return Path(base or Path.home() / ".config") / "plan-usage" / "config.toml"
 
 
 # ── parsing ──────────────────────────────────────────────────────────
@@ -205,11 +183,6 @@ class Settings:
             return int(float(self.values.get("stale_after") or 900))
         except (TypeError, ValueError):
             return 900
-    @property
-    def focus(self):
-        value = str(self.values.get("focus") or "all")
-        return value if value in ("all", "agent-first", "agent-only") else "all"
-
     @property
     def bar_errors(self):
         return str(self.values.get("bar_errors")).lower() == "true"

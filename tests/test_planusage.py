@@ -36,8 +36,9 @@ class TempEnv(unittest.TestCase):
         base = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
         self.env = {
-            "HERDR_PLUGIN_CONFIG_DIR": str(base / "plugin-config"),
+            "XDG_CONFIG_HOME": str(base / "config"),
             "XDG_CACHE_HOME": str(base / "cache"),
+            "APPDATA": str(base / "appdata"),
             "PI_CODING_AGENT_DIR": str(base / "pi"),
             "HOME": str(base / "home"),
         }
@@ -64,21 +65,9 @@ class TempEnv(unittest.TestCase):
 
 
 class StandaloneConfigTest(TempEnv):
-    def test_standalone_config_without_changing_plugin_paths(self):
-        from unittest.mock import patch
-
-        root = Path(self.tmp.name)
-        standalone = root / 'plan-usage' / 'config.toml'
-        with patch.dict(os.environ, {'APPDATA' if sys.platform == 'win32' else 'XDG_CONFIG_HOME': str(root)}):
-            explicit = config.config_path()
-            del os.environ['HERDR_PLUGIN_CONFIG_DIR']
-            legacy = config.plugin_config_dir() / 'config.toml'
-            self.assertEqual(config.config_path(), legacy)
-            standalone.parent.mkdir()
-            standalone.write_text('focus = "all"', encoding='utf-8')
-            self.assertEqual(config.config_path(), standalone)
-            os.environ['HERDR_PLUGIN_CONFIG_DIR'] = str(explicit.parent)
-            self.assertEqual(config.config_path(), explicit)
+    def test_config_path_is_the_standalone_file(self):
+        base = Path(self.env["APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME"])
+        self.assertEqual(config.config_path(), base / "plan-usage" / "config.toml")
 
 
 # ── model ────────────────────────────────────────────────────────────
@@ -337,11 +326,10 @@ class ConfigTest(TempEnv):
 
     def test_accessors(self):
         settings = config.Settings({"values": {
-            "stale_after": "60", "focus": "agent-only", "order": '["deepseek", "codex"]',
+            "stale_after": "60", "order": '["deepseek", "codex"]',
             "bar_errors": "true", "separator": " | ",
             "codex": {"enabled": "false", "bar": "false", "windows": '["session"]'}}})
         self.assertEqual(settings.stale_after, 60)
-        self.assertEqual(settings.focus, "agent-only")
         self.assertEqual(settings.order, ["deepseek", "codex"])
         self.assertTrue(settings.bar_errors)
         self.assertEqual(settings.separator, " | ")
@@ -351,10 +339,8 @@ class ConfigTest(TempEnv):
         self.assertEqual(settings.windows("codex"), ["session"])
 
     def test_bad_numbers_fall_back(self):
-        settings = config.Settings({"values": {"stale_after": "soon", "focus": "nonsense",
-                                                "order": "not json"}})
+        settings = config.Settings({"values": {"stale_after": "soon", "order": "not json"}})
         self.assertEqual(settings.stale_after, 900)
-        self.assertEqual(settings.focus, "all")
         self.assertEqual(settings.order, [])
 
     def test_custom_providers_are_sections(self):
@@ -711,18 +697,7 @@ class RegistryTest(TempEnv):
             fetch_custom(f'"{sys.executable}" -c "print(1)"')
 
 
-# ── shim + CLI ───────────────────────────────────────────────────────
-
-class ShimTest(TempEnv):
-    def test_shim_points_at_this_install(self):
-        path = ui.write_shim()
-        self.assertTrue(path.exists())
-        body = path.read_text(encoding="utf-8")
-        self.assertIn(str(ROOT / "plan_usage.py"), body)
-        self.assertIn(" bar", body)
-        if sys.platform != "win32":
-            self.assertTrue(os.access(path, os.X_OK))
-
+# ── CLI ─────────────────────────────────────────────────────────────
 
 class CliTest(TempEnv):
     def run_cli(self, *args):
