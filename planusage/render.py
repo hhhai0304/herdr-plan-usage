@@ -14,7 +14,7 @@ RGB = {
     "green": (158, 206, 106), "yellow": (224, 175, 104), "red": (247, 118, 142),
     "claude": (217, 119, 87), "codex": (236, 236, 241), "opencode": (203, 166, 247),
     "openrouter": (125, 196, 255), "deepseek": (86, 156, 214), "antigravity": (150, 210, 130),
-    "commandcode": (139, 122, 255), "custom": (180, 180, 200),
+    "commandcode": (139, 122, 255), "radius": (245, 194, 231), "custom": (180, 180, 200),
 }
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")

@@ -25,7 +25,7 @@ from planusage.providers import (Provider, fetch_custom, opencode_forbidden,  # 
                                  parse_antigravity_quota, parse_claude, parse_codex,
                                  commandcode_plan, parse_commandcode_credits,
                                  parse_deepseek, parse_opencode, parse_openrouter,
-                                 registry, visible)
+                                 parse_radius, registry, visible)
 
 
 class TempEnv(unittest.TestCase):
@@ -215,6 +215,23 @@ class ParserTest(unittest.TestCase):
     def test_deepseek_zero_balances_still_read_zero(self):
         wins = parse_deepseek({"balance_infos": [{"currency": "USD", "total_balance": "0.00"}]})
         self.assertEqual(wins[0]["amount"], "$0.00")
+
+    def test_radius_reads_the_available_balance(self):
+        wins = parse_radius({"currency": "USD",
+                             "balance": {"credit_balance": 10, "available": 10,
+                                         "reserved": 0}})
+        self.assertEqual([w["kind"] for w in wins], ["balance"])
+        self.assertEqual(wins[0]["amount"], "$10.00")
+        self.assertIsNone(wins[0]["used"])
+
+    def test_radius_available_wins_over_credit_balance(self):
+        wins = parse_radius({"currency": "USD",
+                             "balance": {"credit_balance": 10, "available": 7.5}})
+        self.assertEqual(wins[0]["amount"], "$7.50")
+
+    def test_radius_without_a_balance_is_no_reading(self):
+        self.assertEqual(parse_radius({"currency": "USD", "balance": {}}), [])
+        self.assertEqual(parse_radius({}), [])
 
     def test_commandcode_windows_are_a_share_of_the_cap(self):
         wins = parse_commandcode_credits({"windowLimits": {
@@ -632,7 +649,7 @@ class RegistryTest(TempEnv):
     def test_all_agents_are_registered(self):
         ids = [p.id for p in registry(config.load())]
         for pid in ("claude", "codex", "opencode", "openrouter", "deepseek", "antigravity",
-                    "commandcode"):
+                    "commandcode", "radius"):
             self.assertIn(pid, ids)
 
     def test_order_override(self):
@@ -665,6 +682,14 @@ class RegistryTest(TempEnv):
     def test_pi_gateway_key_is_used_for_opencode(self):
         self.write_pi_auth({"opencode-go": {"type": "api_key", "key": "oc_sk_x"}})
         self.assertEqual(credentials.opencode_cred()["token"], "oc_sk_x")
+
+    def test_radius_reads_the_pi_login(self):
+        self.write_pi_auth({"radius": {"type": "oauth", "access": "tok", "expires": 4_000_000_000_000}})
+        cred = credentials.radius_cred()
+        self.assertEqual(cred["token"], "tok")
+        self.assertEqual(cred["source"], "pi:radius")
+        provider = next(p for p in registry(config.load()) if p.id == "radius")
+        self.assertEqual(provider.detect()["state"], "ready")
 
     def test_commandcode_reads_the_pi_login(self):
         self.write_pi_auth({"command-code": {"type": "api_key", "key": "cmd_sk_x"}})

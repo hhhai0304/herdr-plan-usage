@@ -79,6 +79,7 @@ until you enable it in setup.
 | **DeepSeek** | pi's `deepseek` key, `$DEEPSEEK_API_KEY` | `api.deepseek.com/user/balance` |
 | **Antigravity** | `agy`'s own token (`~/.gemini/antigravity-cli/`) | Cloud Code `retrieveUserQuotaSummary` — one row per quota group, named the way Google names it (`Gemini`, `Claude`, or the free tier's combined `Claude and GPT`) |
 | **Command Code** | pi's `command-code` key, `$CMD_API_KEY` / `$COMMAND_CODE_API_KEY` | `api.commandcode.ai/alpha/billing/credits` — the 5-hour and weekly windows are money spent against a dollar cap, so the percentage is computed here and the dollar pair rides along; the monthly credit pool is a balance |
+| **Radius** | pi's `radius` login | `radius.pi.dev/v1/organizations/{id}/billing` (`/v1/context` names the organization) — the prepaid credit balance in the account's currency |
 | **anything else** | a `[custom.<name>]` command you write | that command's JSON output |
 
 pi is the important one here: it holds OAuth logins for Codex and OpenRouter and

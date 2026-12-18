@@ -194,6 +194,21 @@ def parse_deepseek(doc):
             for currency, amount in rows]
 
 
+def parse_radius(doc):
+    """The gateway's prepaid balance, in the account's own currency.
+
+    Radius bills inference against a credit balance topped up by card or code;
+    it has no time-windowed quota, so the balance is the whole reading."""
+    balance = doc.get("balance") if isinstance(doc.get("balance"), dict) else {}
+    currency = doc.get("currency") or "USD"
+    amount = _num(balance.get("available"))
+    if amount is None:
+        amount = _num(balance.get("credit_balance"))
+    if amount is None:
+        return []
+    return [window("balance", amount=money(amount, currency))]
+
+
 def parse_commandcode_credits(doc):
     """Command Code meters each window in money: credits spent against a cap.
 
@@ -399,6 +414,31 @@ def fetch_deepseek():
     if not wins:
         raise FetchError("format")
     return {"plan": "", "windows": wins, "source": cred["source"]}
+
+
+RADIUS_API = "https://radius.pi.dev"
+
+
+def fetch_radius():
+    """Balance is per organization, so the org id comes from the same token's context."""
+    cred = creds.radius_cred()
+    if not cred:
+        raise FetchError("nologin")
+    creds.check_expiry(cred)
+    headers = {"Authorization": f"Bearer {cred['token']}"}
+    try:
+        context = http_json(RADIUS_API + "/v1/context", headers)
+        org = (context.get("organization") or {}) if isinstance(context, dict) else {}
+        if not org.get("id"):
+            raise FetchError("format")
+        doc = http_json(f"{RADIUS_API}/v1/organizations/{org['id']}/billing", headers)
+    except HttpError as e:
+        raise as_fetch_error(e, "pi")
+    wins = parse_radius(doc)
+    if not wins:
+        raise FetchError("format")
+    return {"plan": "", "account": org.get("name"), "windows": wins,
+            "source": cred["source"]}
 
 
 COMMANDCODE_API = "https://api.commandcode.ai/alpha"
@@ -622,6 +662,13 @@ def registry(settings):
         else ("agent", agy_binary) if agy_binary
         else ("absent", "no login on this machine"),
         "agy login"))
+
+    out.append(Provider(
+        "radius", "Radius", settings.label("radius", "RAD"), "radius", "\uf0ac",
+        fetch_radius,
+        lambda: ("login", "pi:radius") if creds.radius_cred()
+        else ("absent", "no login on this machine"),
+        "pi auth.json (radius)"))
 
     commandcode_binary = creds.which("command-code")
     out.append(Provider(

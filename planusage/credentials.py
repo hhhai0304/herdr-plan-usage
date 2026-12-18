@@ -10,6 +10,7 @@ Sources, in the order they are tried per provider:
   OpenCode Go       pi's auth.json (opencode-go)
   OpenRouter        pi's auth.json (openrouter), then $OPENROUTER_API_KEY
   DeepSeek          pi's auth.json (deepseek), then $DEEPSEEK_API_KEY
+  Radius            pi's auth.json (radius) — the gateway login its MCP server uses
   Command Code      pi's auth.json (command-code), then $CMD_API_KEY / $COMMAND_CODE_API_KEY
   Claude Code       $CLAUDE_CONFIG_DIR/.credentials.json (or ~/.claude/…), then the
                     macOS Keychain item Claude Code writes on login
@@ -130,6 +131,10 @@ def openrouter_cred():
 
 def deepseek_cred():
     return from_pi("deepseek") or from_env("DEEPSEEK_API_KEY")
+
+
+def radius_cred():
+    return from_pi("radius")
 
 
 def commandcode_cred():

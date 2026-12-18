@@ -151,6 +151,8 @@ def demo(providers, now=None):
             window("credits", used=0, resets_at=now + 6 * day,
                    amount="$0.01 / $1.00")]},
         "deepseek": {"plan": "", "windows": [window("balance", amount="$6.43")]},
+        "radius": {"plan": "", "account": "Personal",
+                   "windows": [window("balance", amount="$10.00")]},
         "antigravity": {"plan": "Free", "windows": [
             window("weekly", used=38, model="Claude and GPT models",
                    resets_at=now + 6 * day + 20 * hour)]},
