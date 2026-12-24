@@ -213,32 +213,42 @@ browser — the logins stay on the machine.
 The app has no tab-bar plugin surface, and its `tabs` mod only follows the live
 title of a terminal whose program is a known *agent* (`if (!lead?.program?.agent)
 return base;`). So the app gets the meter from a **personal mod** that draws it:
-the line sits in its own block to the right of the tab bar, and clicking it opens
-the same detail as a dialog. Neither needs a terminal or `hc`: the mod asks
+the line sits between the tab actions and the window controls, and clicking it
+opens the same detail as a dialog. Neither needs a terminal or `hc`: the mod asks
 `plan_usage.py` for the line (`bar`) and for the rows (`json`).
 
 | Piece | Where |
 |---|---|
 | `plan-usage` mod (the line, the dialog, the palette entry) | `herdr-app/mods/plan-usage/` → `~/.config/herdr-app/mods/plan-usage/` |
-| `main-usage` layout (the clone whose `tab-row` holds that block) | `~/.config/herdr-app/layouts/main-usage.json` |
+| `plan-usage-tabs` (cloned tabs mod with separable window controls) | `~/.config/herdr-app/mods/plan-usage-tabs/` |
+| `main-usage` (layout clone with the three-block title bar) | `~/.config/herdr-app/layouts/main-usage.json` |
 
-Install on a machine that has the app (once; both files are personal, so the app
-never overwrites them):
+Install from this repo on a machine running the app. The layout and both mods
+are personal; the app never overwrites them.
 
 ```sh
 mkdir -p ~/.config/herdr-app/mods/plan-usage
-#   copy main.js + mod.json from herdr-app/mods/plan-usage/ there
-herdr-app do layout.clone '{"name":"main","as":"main-usage"}'
-#   then wrap the "tabs" block in a row and add the "usage" block beside it
+cp herdr-app/mods/plan-usage/{main.js,mod.json} ~/.config/herdr-app/mods/plan-usage/
+herdr-app do mod.clone --name tabs --as plan-usage-tabs
+git -C ~/.config/herdr-app/mods/plan-usage-tabs apply "$PWD/herdr-app/plan-usage-tabs.patch"
+herdr-app check ~/.config/herdr-app/mods/plan-usage-tabs
 herdr-app check ~/.config/herdr-app/mods/plan-usage
+herdr-app do layout.clone --name main --as main-usage
+# Replace the clone's tabs block with the row below.
 ```
+
+The tabs patch targets Herdr app 0.1.18. It reuses the shipped window commands
+and icons, but the layout draws them only in the last block.
 
 ```json
 { "id": "tab-row", "type": "row", "size": { "px": 42 }, "resizable": false,
   "children": [
-    { "id": "tabs", "type": "block", "content": { "mod": "tabs" }, "window_drag": true },
+    { "id": "tabs", "type": "block", "window_drag": true,
+      "content": { "mod": "plan-usage-tabs", "props": { "windowControls": false } } },
     { "id": "usage", "type": "block", "size": { "px": 260 }, "window_drag": true,
-      "content": { "mod": "plan-usage", "props": { "fit": "usage" } } } ] }
+      "content": { "mod": "plan-usage", "props": { "fit": "usage" } } },
+    { "id": "window-controls", "type": "block", "size": { "px": 97 }, "window_drag": true,
+      "content": { "mod": "plan-usage-tabs", "props": { "windowControls": "only" } } } ] }
 ```
 
 - `"props": { "fit": "usage" }` makes the mod `layout.resize` that block to the
@@ -256,11 +266,12 @@ herdr-app check ~/.config/herdr-app/mods/plan-usage
 - `mod.json` declares `"overlay": { "kind": "dialog", "width": 620 }`, which the
   app honours as it does for its own `machine-add` (checked on 0.1.18; the source
   machine for that shape ran 0.1.21).
-- A clone is yours forever: app updates to the shipped `main` layout and
-  `workspace-status` mod do **not** reach `main-usage` / `plan-usage`. After a
-  notable app update, re-clone the layout and re-apply the `tab-row` edit.
-- Deploying the repo copy is two files; the app writes `jsconfig.json` and the
-  `.d.ts` beside them itself.
+- Clones do not follow app updates. After a notable app update, back up and
+  re-clone `main-usage` and `plan-usage-tabs`, then reapply the row and tabs
+  patch. If the patch no longer applies, inspect the new `tabs` mod before
+  adapting it.
+- The `plan-usage` mod itself has two source files; the app writes
+  `jsconfig.json` and the `.d.ts` beside them.
 
 ## Security
 

@@ -1,0 +1,57 @@
+--- a/main.js
++++ b/main.js
+@@ -1,5 +1,5 @@
+ import { View, div, svg, image } from "gpui-kit";
+ import { h_flex, ScrollHandle } from "gpui-base";
+-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
++import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, props } from "herdr";
+
+ function find(node, id) {
+@@ -89,5 +89,15 @@
+
+   render() {
+-    const t = theme();
++    const t = theme(), w = window(), mode = props()?.windowControls;
++    const stop = (_e, cx) => cx.stop_propagation();
++    const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
++      .on_mouse_down("left", stop).on_click(action).child(label);
++    const bar = h_flex().size_full().min_w(0).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border);
++    const controls = (el) => el.when(w?.buttons, row => row
++      .child(button("minimize", w.platform === "windows" ? svg("mods/plan-usage-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
++      .child(button("maximize", w.platform === "windows" ? svg(`mods/plan-usage-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
++      .child(button("close-window", w.platform === "windows" ? svg("mods/plan-usage-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
++    if (mode === "only") return controls(bar.pl(3).pr(10).justify_end());
++
+     const space = spaces().find(p => p.active);
+     const shown = space?.tabs ?? [];
+@@ -99,7 +109,4 @@
+       if (active >= 0) this.scroll.scroll_to_item(active);
+     }
+-    const stop = (_e, cx) => cx.stop_propagation();
+-    const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+-      .on_mouse_down("left", stop).on_click(action).child(label);
+     const item = (c, i) => {
+       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
+@@ -124,5 +131,5 @@
+         .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
+     };
+-    const root = layout(), sidebar = find(root, "sidebar"), w = window();
++    const root = layout(), sidebar = find(root, "sidebar");
+     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
+     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
+@@ -142,5 +149,5 @@
+         }).child(svg(icon).size(14)).child(label);
+     };
+-    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
++    return bar.px(10).pl(lightsPadding)
+       .on_mouse_up("left", () => { this.pressed = null; })
+       .on_scroll_wheel(e => this.wheel(e))
+@@ -151,7 +158,5 @@
+       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
+       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+-      .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/plan-usage-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
+-        .child(button("maximize", w.platform === "windows" ? svg(`mods/plan-usage-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
+-        .child(button("close-window", w.platform === "windows" ? svg("mods/plan-usage-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
++      .when(mode !== false, controls);
+   }
+ }

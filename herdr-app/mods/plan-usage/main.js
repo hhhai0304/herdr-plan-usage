@@ -100,7 +100,8 @@ export default class PlanUsage extends View {
 
   bar() {
     const t = theme();
-    return h_flex().size_full().min_w(0).pr(12).pb(3).items_end().justify_end()
+    return h_flex().size_full().min_w(0).px(12).items_center().justify_end().overflow_hidden()
+      .bg(t.chrome).border_b(1).border_color(t.border)
       .child(h_flex().id("plan-usage-line").h(28).px(10).flex_none().items_center().rounded(7).cursor_pointer()
         .whitespace_nowrap().text_size(12.5).text_color(t.muted)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
